@@ -344,12 +344,13 @@ const cls = e => String(e || '').replace(/\s+/g, '_');
 function rVale() {
   const d = st.draft; if (!d.fecha) d.fecha = today(); if (!d.area) d.area = ses.user.area; if (d.supervisor == null && st.last.supervisor) d.supervisor = st.last.supervisor;
   $('nro').textContent = d.editing || 'Al finalizar'; $('cancelEd').classList.toggle('hide', !d.editing);
-  $('sigSol').textContent = ses.user.nombre;
-  $('supBox').classList.toggle('hide', esSup());
+  const aj = d.ajeno;
+  $('sigSol').textContent = aj || ses.user.nombre;
+  $('supBox').classList.toggle('hide', esSup() || !!aj);
   $('supSel').innerHTML = '<option value="">— Elige al supervisor —</option>' + SUPS.map(x => `<option value="${esc(x.usuario)}" ${x.usuario === d.supervisor ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('');
   $('sigVobo').textContent = esSup() ? ses.user.nombre : (d.supervisor ? supNom(d.supervisor) : '');
   $('sigVobo').style.opacity = esSup() ? 1 : .35;
-  $('sigVoboL').textContent = esSup() ? 'V°B° (automático)' : 'V°B° Supervisor · pendiente';
+  $('sigVoboL').textContent = aj ? 'V°B° (lo das tú al guardar)' : esSup() ? 'V°B° (automático)' : 'V°B° Supervisor · pendiente';
   document.querySelectorAll('#vVale [data-f]').forEach(i => { if (document.activeElement !== i) i.value = d[i.dataset.f] || ''; });
   $('tbl').innerHTML = `<div class="tr"><span>Código</span><span>Cantidad</span><span>Descripción del artículo</span><span></span></div>` +
     (d.items.length ? d.items.map((it, k) => `<div class="tr"><span class="c">${esc(it.codigo || 'S/C')}</span><span><input type="number" inputmode="decimal" min="0" step="any" value="${esc(it.cantidad)}" data-k="${k}" aria-label="Cantidad"></span><span class="ds">${esc(it.descripcion)}<small>${esc(it.um)}${it.familia ? ' · ' + esc(it.familia) : ''}</small></span><button data-del="${k}" aria-label="Quitar">×</button></div>`).join('')
@@ -367,14 +368,18 @@ $('addSc').onclick = () => {
 };
 function enviar() {
   const d = st.draft, miss = [], ed = d.editing;
-  if (!d.area) miss.push('Área'); if (!esSup() && !d.supervisor) miss.push('el supervisor que dará el V°B°'); if (!d.items.length) miss.push('al menos un artículo');
+  if (!d.area) miss.push('Área'); if (!esSup() && !d.ajeno && !d.supervisor) miss.push('el supervisor que dará el V°B°'); if (!d.items.length) miss.push('al menos un artículo');
   if (d.items.some(i => !(i.cantidad > 0))) miss.push('cantidades mayores a 0');
   if (miss.length) { dlg(`<h2>Falta completar</h2><p>${miss.map(esc).join(', ')}.</p><button class="btn pri" data-x style="width:100%;margin-top:10px">Entendido</button>`); return; }
-  dlg(`<h2>${ed ? '¿Guardar cambios de ' + esc(ed) + '?' : '¿Finalizar pedido?'}</h2><p>${d.items.length} artículo${d.items.length > 1 ? 's' : ''} · Área ${esc(d.area)} · V°B°: ${esc(esSup() ? ses.user.nombre + ' (automático)' : supNom(d.supervisor))}</p><div class="rw"><button class="btn" data-x>Revisar</button><button class="btn yel" id="okE">${ed ? 'Guardar' : 'Finalizar'}</button></div>`);
+  dlg(`<h2>${ed ? '¿Guardar cambios de ' + esc(ed) + '?' : '¿Finalizar pedido?'}</h2><p>${d.items.length} artículo${d.items.length > 1 ? 's' : ''} · Área ${esc(d.area)}${d.ajeno ? ' · Solicitante: ' + esc(d.ajeno) : ' · V°B°: ' + esc(esSup() ? ses.user.nombre + ' (automático)' : supNom(d.supervisor))}</p><div class="rw"><button class="btn" data-x>Revisar</button><button class="btn yel" id="okE">${ed ? 'Guardar' : 'Finalizar'}</button></div>`);
   $('okE').onclick = () => { close(); busy(true, ed ? 'Guardando cambios…' : 'Registrando pedido…'); if (!d.id) { d.id = uid(); save(); }
     const v = { id: d.id, items: d.items }; F.forEach(k => v[k] = d[k] || '');
     (ed ? call('editarVale', ed, v) : call('guardarVale', v)).then(r => { busy(false);
-      const sn = supNom(d.supervisor); st.last = { supervisor: d.supervisor }; st.draft = { items: [] }; save(); badge(); render();
+      const sn = supNom(d.supervisor); if (!d.ajeno) st.last = { supervisor: d.supervisor }; st.draft = { items: [] }; save(); badge(); render();
+      if (r.ajeno) { dlg(`<h2>Cambios guardados</h2><div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>El vale sigue a nombre de <b>${esc(d.ajeno)}</b> y quedará anotado que tú modificaste los ítems.</p><p>¿Das tu V°B° ahora para que pase al almacén?</p><div class="rw"><button class="btn" id="aDesp">Después</button><button class="btn ok" id="aYa">Dar V°B°</button></div>`);
+        $('aDesp').onclick = () => { close(); setView('Apr'); };
+        $('aYa').onclick = () => { busy(true, 'Guardando…'); call('aprobarVale', r.numero, true, '').then(() => { busy(false); close(); toast(r.numero + ': V°B° dado, pasa al almacén'); setView('Apr'); }).catch(e2 => { busy(false); toast(e2.message || 'Sin conexión'); }); };
+        return; }
       dlg(`<h2>${ed ? 'Cambios guardados' : 'Pedido registrado'}</h2><div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>${esSup() ? 'Ya tiene tu V°B° y pasó al almacén para despacho.' : 'Avísale a <b>' + esc(sn) + '</b> para que dé su V°B° en la app. Con su V°B° el vale pasa al almacén.'}</p><p class="hint">Hasta que lo despachen puedes editarlo o eliminarlo en “Mis pedidos”.</p><button class="btn pri" data-x style="width:100%;margin-top:10px">Listo</button>`);
     }).catch(e => { busy(false); dlg(`<h2>No se pudo guardar</h2><p>${esc(/procesado|modificar|permiso/.test(e.message) ? e.message : 'Revisa tu conexión. El vale sigue en este celular; vuelve a intentarlo.')}</p><button class="btn pri" data-x style="width:100%">Entendido</button>`); }); };
 }
@@ -403,6 +408,7 @@ function rAlm() {
 $('almTabs').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; almE = b.dataset.e; $('almTabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); rAlm(); };
 $('misTabs').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; misM = b.dataset.m; $('misTabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); rMis(); };
 $('refAlm').onclick = rAlm; $('refMis').onclick = rMis; $('refApr').onclick = rApr;
+const notaDesp = i => { if (i.despachado === undefined || i.despachado === null || i.despachado === '') return ''; const d = Number(i.despachado), p = Number(i.cantidad); if (!(d < p)) return ''; return d > 0 ? 'DESP. ' + i.despachado + ' ' + (i.um || '') : 'NO ATENDIDO'; };
 function resumen(v) {
   return `PEDIDO DE MATERIALES ${v.numero}\nFecha: ${fmt(v.fecha)} · Área: ${v.area}${v.cliente ? '\nCliente: ' + v.cliente : ''}${v.aplicacion ? '\nAplicación: ' + v.aplicacion : ''}\n\n` +
     v.items.map(i => `${i.codigo || 'S/C'} | ${i.cantidad} ${i.um} | ${i.descripcion}`).join('\n') + `\n\nSolicitante: ${v.solicitante}\nV°B°: ${v.vobo || 'pendiente'}${v.atendio && v.estado !== 'PENDIENTE' ? '\nAlmacén: ' + v.atendio + ' (' + v.estado + ')' : ''}`;
@@ -413,12 +419,12 @@ function showVale(n) {
     const alm = view === 'Alm', apr = view === 'Apr' && v.estado === 'POR APROBAR', mio = v.usuario === ses.user.usuario && ['POR APROBAR', 'APROBADO'].includes(v.estado) && view === 'Mis';
     dlg(`<div class="row" style="justify-content:space-between;align-items:center;display:flex"><h2>${esc(v.numero)}</h2><span class="st ${cls(v.estado)}">${esc(v.estado)}</span></div>
     <p>${fmt(v.fecha)} · Área: <b>${esc(v.area)}</b>${v.cliente ? ' · Cliente: ' + esc(v.cliente) : ''}${v.aplicacion ? ' · Aplicación: ' + esc(v.aplicacion) : ''}${v.cc ? ' · C.C.: ' + esc(v.cc) : ''}${v.orden ? ' · Orden: ' + esc(v.orden) : ''}${v.ofab ? ' · O/F: ' + esc(v.ofab) : ''}</p>
-    <table class="dt"><tr><th>Código</th><th>Descripción</th><th style="text-align:right">Cant.</th></tr>${(v.items || []).map(i => `<tr><td><b>${esc(i.codigo || 'S/C')}</b></td><td>${esc(i.descripcion)}</td><td class="n">${esc(i.cantidad)} ${esc(i.um)}</td></tr>`).join('')}</table>
+    <table class="dt"><tr><th>Código</th><th>Descripción</th><th style="text-align:right">Cant.</th></tr>${(v.items || []).map(i => `<tr><td><b>${esc(i.codigo || 'S/C')}</b></td><td>${esc(i.descripcion)}</td><td class="n">${esc(i.cantidad)} ${esc(i.um)}${notaDesp(i) ? `<br><small style="color:var(--no,#c0392b);font-weight:700">${esc(notaDesp(i))}</small>` : ''}</td></tr>`).join('')}</table>
     <div class="sig"><div><b>${esc(v.solicitante)}</b><span>Solicitante</span></div><div><b>${v.vobo ? esc(v.vobo) : '&nbsp;'}</b><span>V°B° Supervisor${v.vobo ? (v.fvobo ? ' · ' + fmt(v.fvobo) : '') : ' · pendiente' + (v.sup && supNom(v.sup) ? ' (' + esc(supNom(v.sup)) + ')' : '')}</span></div><div><b>${['DESPACHADO', 'PARCIAL', 'RECHAZADO'].includes(v.estado) ? esc(v.atendio) : '&nbsp;'}</b><span>Almacén${v.fatencion && v.estado !== 'PENDIENTE' ? ' · ' + fmt(v.fatencion) : ''}</span></div></div>
-    ${v.obs ? `<p>Obs. almacén: ${esc(v.obs)}</p>` : ''}
-    ${apr ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al dar tu V°B°, tu nombre (${esc(ses.user.nombre)}) sale como firma y el vale pasa al almacén.</p><div class="rw" style="grid-template-columns:2fr 1fr"><button class="btn ok" data-apr="1">Dar V°B°</button><button class="btn no" data-apr="0">Rechazar</button></div>` : ''}
-    ${alm && v.estado === 'APROBADO' ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al despachar, tu nombre (${esc(ses.user.nombre)}) sale como firma del almacén.</p>
-      <div class="rw" style="grid-template-columns:2fr 1fr 1fr"><button class="btn ok" data-est="DESPACHADO">Despachar y aprobar</button><button class="btn or" data-est="PARCIAL">Parcial</button><button class="btn no" data-est="RECHAZADO">Rechazar</button></div>` : ''}
+    ${v.obs ? `<p>Obs.: ${esc(v.obs)}</p>` : ''}
+    ${apr ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al dar tu V°B°, tu nombre (${esc(ses.user.nombre)}) sale como firma y el vale pasa al almacén.</p><div class="rw" style="grid-template-columns:2fr 1fr"><button class="btn ok" data-apr="1">Dar V°B°</button><button class="btn no" data-apr="0">Rechazar</button></div><button class="btn yel" id="modV" style="width:100%;margin-top:8px">Agregar o modificar materiales</button>` : ''}
+    ${alm && v.estado === 'APROBADO' ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al despachar, tu nombre (${esc(ses.user.nombre)}) sale como firma del almacén. Si falta algún material, usa <b>Parcial</b>.</p>
+      <div class="rw" style="grid-template-columns:2fr 1fr 1fr"><button class="btn ok" data-est="DESPACHADO">Despachar y aprobar</button><button class="btn or" id="parV">Parcial</button><button class="btn no" data-est="RECHAZADO">Rechazar</button></div>` : ''}
     ${mio ? '<div class="rw"><button class="btn no" id="delV">Eliminar</button><button class="btn yel" id="edV">Editar</button></div>' : ''}
     ${!alm && v.estado === 'RECHAZADO' ? '<p class="hint">Este pedido fue rechazado.</p>' : ''}${mio && v.estado === 'APROBADO' ? '<p class="hint">Si lo editas, el vale vuelve a pedir el V°B° del supervisor.</p>' : ''}
     <button class="btn yel" id="pdfV" style="width:100%;margin-top:12px">Descargar PDF del vale</button>
@@ -426,15 +432,26 @@ function showVale(n) {
     $('cpV').onclick = () => navigator.clipboard.writeText(resumen(v)).then(() => toast('Copiado'), () => {});
     $('pdfV').onclick = () => descargarPDF(v);
     if (mio) { $('edV').onclick = () => editar(v); $('delV').onclick = () => eliminar(v); }
+    if (apr) $('modV').onclick = () => editar(v, true);
+    if ($('parV')) $('parV').onclick = () => despParcial(v, $('aO').value.trim());
     $('sheet').querySelectorAll('[data-apr]').forEach(b => b.onclick = () => { const ok = b.dataset.apr === '1'; busy(true, 'Guardando…');
       call('aprobarVale', n, ok, $('aO').value.trim()).then(() => { busy(false); close(); toast(n + (ok ? ': V°B° dado, pasa al almacén' : ': rechazado')); rApr(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
     $('sheet').querySelectorAll('[data-est]').forEach(b => b.onclick = () => { busy(true, 'Guardando…');
       call('atenderVale', n, b.dataset.est, $('aO').value.trim()).then(() => { busy(false); close(); toast(n + ': ' + b.dataset.est); rAlm(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
   }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); });
 }
-function editar(v) {
-  const go = () => { st.draft = { editing: v.numero, id: 'ed-' + v.numero, items: v.items.map(i => ({ ...i, codigo: i.codigo === 'S/C' ? '' : i.codigo, cantidad: parseFloat(i.cantidad) || 0 })) };
-    F.forEach(k => st.draft[k] = v[k] || ''); st.draft.supervisor = v.sup || ''; save(); badge(); close(); setView('Vale'); toast('Editando ' + v.numero); };
+function despParcial(v, obs) {
+  dlg(`<h2>Despacho parcial · ${esc(v.numero)}</h2><p class="hint">Escribe cuánto entregas de cada material. Si no hay, toca <b>No hay</b> (queda en 0).</p>
+  <div>${v.items.map((i, k) => `<div style="display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(i.codigo || 'S/C')}</b> · ${esc(i.descripcion)}<small style="display:block;color:var(--mut)">Pedido: ${esc(i.cantidad)} ${esc(i.um)}</small></div><input class="inp" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.cantidad)}" data-p="${k}" aria-label="Cantidad entregada"><button type="button" class="btn" data-cero="${k}">No hay</button></div>`).join('')}</div>
+  <div class="rw"><button class="btn" id="pBack">Volver</button><button class="btn or" id="pOk">Confirmar despacho</button></div>`);
+  $('sheet').querySelectorAll('[data-cero]').forEach(b => b.onclick = () => { $('sheet').querySelector(`[data-p="${b.dataset.cero}"]`).value = 0; });
+  $('pBack').onclick = () => showVale(v.numero);
+  $('pOk').onclick = () => { const en = [...$('sheet').querySelectorAll('[data-p]')].map(x => x.value === '' ? 0 : parseFloat(x.value));
+    busy(true, 'Guardando…'); call('atenderVale', v.numero, 'PARCIAL', obs, en).then(r => { busy(false); close(); toast(v.numero + ': ' + ((r && r.estado) || 'PARCIAL')); rAlm(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); };
+}
+function editar(v, ajeno) {
+  const go = () => { st.draft = { editing: v.numero, id: 'ed-' + v.numero, ajeno: ajeno ? v.solicitante : '', items: v.items.map(i => ({ ...i, codigo: i.codigo === 'S/C' ? '' : i.codigo, cantidad: parseFloat(i.cantidad) || 0 })) };
+    F.forEach(k => st.draft[k] = v[k] || ''); st.draft.supervisor = v.sup || ''; save(); badge(); close(); setView(ajeno ? 'Cat' : 'Vale'); toast(ajeno ? 'Editando ' + v.numero + ': agrega los materiales y luego ve a “Mi vale”' : 'Editando ' + v.numero); };
   if (st.draft.items.length && st.draft.editing !== v.numero) { dlg(`<h2>Tienes un vale sin finalizar</h2><p>Si editas ${esc(v.numero)}, se descarta el vale que estabas armando.</p><div class="rw"><button class="btn" data-x>Cancelar</button><button class="btn yel" id="okR">Editar igual</button></div>`); $('okR').onclick = go; } else go();
 }
 function eliminar(v) {
@@ -504,7 +521,7 @@ function dibujarVale(doc, v, items, pag, tot) {
   [c2, c3].forEach(x => doc.line(x, T, x, T + rh * (nr + 1)));
   items.forEach((it, k) => { const y = T + rh * (k + 1) + 4.5; doc.setTextColor(...blue); doc.setFont('helvetica', 'bolditalic'); doc.setFontSize(10);
     doc.text(String(it.codigo || 'S/C'), c1 + 2, y); doc.text(String(it.cantidad) + ' ' + (it.um || ''), c3 - 2, y, { align: 'right' });
-    doc.setFontSize(9.5); doc.text(doc.splitTextToSize(String(it.descripcion || ''), c4 - c3 - 4)[0] || '', c3 + 2, y); });
+    doc.setFontSize(9.5); const nd = notaDesp(it) ? ' [' + notaDesp(it) + ']' : ''; doc.text((doc.splitTextToSize(String(it.descripcion || ''), c4 - c3 - 4 - (nd ? doc.getTextWidth(nd) : 0))[0] || '') + nd, c3 + 2, y); });
   if (items.length < nr) { doc.setDrawColor(26, 59, 143); doc.setLineWidth(0.3); const y0 = T + rh * (items.length + 1) + 1.5; doc.line(c3 + 4, y0, c4 - 6, T + rh * (nr + 1) - 1.5); doc.setDrawColor(60); }
   const fy = 133, firma = (nom, lab, x1, x2, extra) => { doc.setDrawColor(60); doc.setLineWidth(0.3); doc.line(x1, fy, x2, fy);
     doc.setTextColor(...blue); doc.setFont('helvetica', 'bolditalic'); doc.setFontSize(10.5); doc.text(doc.splitTextToSize(nom || '', x2 - x1)[0] || '', (x1 + x2) / 2, fy - 2, { align: 'center' });
