@@ -1,5 +1,5 @@
 // Service worker mínimo: guarda la portada para que la app se pueda instalar.
-const CACHE = 'vales-tb-v12';
+const CACHE = 'vales-tb-v14';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
