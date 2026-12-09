@@ -41,7 +41,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 .inp{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
 .btn{height:50px;border-radius:12px;border:2px solid var(--line);background:transparent;font-weight:700;font-size:16px;padding:0 16px}
 .btn.pri{background:var(--g);border-color:var(--g);color:#fff}.btn.yel{background:var(--y);border-color:var(--y);color:#1d2b10}
-.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.no{border-color:var(--no);color:var(--no)}.btn.or{border-color:var(--o);color:var(--o)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.wa{background:#128C4A;border-color:#128C4A;color:#fff;display:flex;align-items:center;justify-content:center}.btn.no{border-color:var(--no);color:var(--no)}.btn.or{border-color:var(--o);color:var(--o)}
 .err{color:var(--no);font-weight:600;min-height:24px;margin-top:10px;text-align:center}
 </style>
 <section class="login hide" id="vLogin">
@@ -378,9 +378,12 @@ function enviar() {
       const sn = supNom(d.supervisor); if (!d.ajeno) st.last = { supervisor: d.supervisor }; st.draft = { items: [] }; save(); badge(); render();
       if (r.ajeno) { dlg(`<h2>Cambios guardados</h2><div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>El vale sigue a nombre de <b>${esc(d.ajeno)}</b> y quedará anotado que tú modificaste los ítems.</p><p>¿Das tu V°B° ahora para que pase al almacén?</p><div class="rw"><button class="btn" id="aDesp">Después</button><button class="btn ok" id="aYa">Dar V°B°</button></div>`);
         $('aDesp').onclick = () => { close(); setView('Apr'); };
-        $('aYa').onclick = () => { busy(true, 'Guardando…'); call('aprobarVale', r.numero, true, '').then(() => { busy(false); close(); toast(r.numero + ': V°B° dado, pasa al almacén'); setView('Apr'); }).catch(e2 => { busy(false); toast(e2.message || 'Sin conexión'); }); };
+        $('aYa').onclick = () => { busy(true, 'Guardando…'); call('aprobarVale', r.numero, true, '').then(() => call('getVale', r.numero)).then(v2 => { busy(false); avisoDlg('V°B° dado', `<p><b>${esc(r.numero)}</b> pasó al almacén.</p>`, v2.solicitante, v2.celSolicitante, msgSol(v2, 'APROBADO', 'Agregué o corregí algunos materiales antes de aprobar.'), () => setView('Apr')); }).catch(e2 => { busy(false); toast(e2.message || 'Sin conexión'); }); };
         return; }
-      dlg(`<h2>${ed ? 'Cambios guardados' : 'Pedido registrado'}</h2><div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>${esSup() ? 'Ya tiene tu V°B° y pasó al almacén para despacho.' : 'Avísale a <b>' + esc(sn) + '</b> para que dé su V°B° en la app. Con su V°B° el vale pasa al almacén.'}</p><p class="hint">Hasta que lo despachen puedes editarlo o eliminarlo en “Mis pedidos”.</p><button class="btn pri" data-x style="width:100%;margin-top:10px">Listo</button>`);
+      const cuerpo = `<div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>${esSup() ? 'Ya tiene tu V°B° y pasó al almacén para despacho.' : 'Avísale a <b>' + esc(sn) + '</b> para que dé su V°B° en la app. Con su V°B° el vale pasa al almacén.'}</p><p class="hint">Hasta que lo despachen puedes editarlo o eliminarlo en “Mis pedidos”.</p>`;
+      if (esSup()) { dlg(`<h2>${ed ? 'Cambios guardados' : 'Pedido registrado'}</h2>${cuerpo}<button class="btn pri" data-x style="width:100%;margin-top:10px">Listo</button>`); return; }
+      const sc = (SUPS.find(x => x.usuario === d.supervisor) || {}).cel || '';
+      avisoDlg(ed ? 'Cambios guardados' : 'Pedido registrado', cuerpo, sn, sc, msgSup(r.numero, d.items.length, d.area, sn) + (ed ? ' (lo modifiqué)' : ''));
     }).catch(e => { busy(false); dlg(`<h2>No se pudo guardar</h2><p>${esc(/procesado|modificar|permiso/.test(e.message) ? e.message : 'Revisa tu conexión. El vale sigue en este celular; vuelve a intentarlo.')}</p><button class="btn pri" data-x style="width:100%">Entendido</button>`); }); };
 }
 
@@ -428,17 +431,19 @@ function showVale(n) {
     ${alm && v.estado === 'PARCIAL' ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Si llegó el material que faltaba o te equivocaste en las cantidades, corrige lo entregado. Si al final se entrega todo, el vale pasa a DESPACHADO.</p><button class="btn or" id="parV" style="width:100%">Completar o corregir despacho</button>` : ''}
     ${mio ? '<div class="rw"><button class="btn no" id="delV">Eliminar</button><button class="btn yel" id="edV">Editar</button></div>' : ''}
     ${!alm && v.estado === 'RECHAZADO' ? '<p class="hint">Este pedido fue rechazado.</p>' : ''}${mio && v.estado === 'APROBADO' ? '<p class="hint">Si lo editas, el vale vuelve a pedir el V°B° del supervisor.</p>' : ''}
+    ${mio && v.estado === 'POR APROBAR' && v.sup && v.sup !== ses.user.usuario ? waBtn('waR', 'Recordar a ' + nom1(supNom(v.sup) || 'supervisor') + ' por WhatsApp') : ''}
     <button class="btn yel" id="pdfV" style="width:100%;margin-top:12px">Descargar PDF del vale</button>
     <div class="rw"><button class="btn" id="cpV">Copiar texto</button><button class="btn pri" data-x>Cerrar</button></div>`);
     $('cpV').onclick = () => navigator.clipboard.writeText(resumen(v)).then(() => toast('Copiado'), () => {});
     $('pdfV').onclick = () => descargarPDF(v);
     if (mio) { $('edV').onclick = () => editar(v); $('delV').onclick = () => eliminar(v); }
+    if ($('waR')) $('waR').onclick = () => abrirWA(v.celSup, msgSup(v.numero, v.items.length, v.area, v.vobo || supNom(v.sup) || 'supervisor'));
     if (apr) $('modV').onclick = () => editar(v, true);
     if ($('parV')) $('parV').onclick = () => despParcial(v, $('aO').value.trim());
     $('sheet').querySelectorAll('[data-apr]').forEach(b => b.onclick = () => { const ok = b.dataset.apr === '1'; busy(true, 'Guardando…');
-      call('aprobarVale', n, ok, $('aO').value.trim()).then(() => { busy(false); close(); toast(n + (ok ? ': V°B° dado, pasa al almacén' : ': rechazado')); rApr(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
+      const ob = $('aO').value.trim(); call('aprobarVale', n, ok, ob).then(() => { busy(false); rApr(); avisoDlg(ok ? 'V°B° dado' : 'Vale rechazado', `<p><b>${esc(n)}</b> ${ok ? 'pasó al almacén' : 'quedó rechazado'}.</p>`, v.solicitante, v.celSolicitante, msgSol(v, ok ? 'APROBADO' : 'RECHAZADO', ob ? 'Obs.: ' + ob : '')); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
     $('sheet').querySelectorAll('[data-est]').forEach(b => b.onclick = () => { busy(true, 'Guardando…');
-      call('atenderVale', n, b.dataset.est, $('aO').value.trim()).then(() => { busy(false); close(); toast(n + ': ' + b.dataset.est); rAlm(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
+      const ob = $('aO').value.trim(), es = b.dataset.est; call('atenderVale', n, es, ob).then(r2 => { busy(false); rAlm(); const fin = (r2 && r2.estado) || es; avisoDlg(n + ': ' + fin, `<p>El vale quedó <b>${esc(fin)}</b>.</p>`, v.solicitante, v.celSolicitante, msgSol(v, fin, ob ? 'Obs.: ' + ob : '')); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); });
   }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); });
 }
 function despParcial(v, obs) {
@@ -449,7 +454,8 @@ function despParcial(v, obs) {
   $('sheet').querySelectorAll('[data-cero]').forEach(b => b.onclick = () => { $('sheet').querySelector(`[data-p="${b.dataset.cero}"]`).value = 0; });
   $('pBack').onclick = () => showVale(v.numero);
   $('pOk').onclick = () => { const en = [...$('sheet').querySelectorAll('[data-p]')].map(x => x.value === '' ? 0 : parseFloat(x.value));
-    busy(true, 'Guardando…'); call('atenderVale', v.numero, 'PARCIAL', obs, en).then(r => { busy(false); close(); toast(v.numero + ': ' + ((r && r.estado) || 'PARCIAL')); rAlm(); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); };
+    busy(true, 'Guardando…'); call('atenderVale', v.numero, 'PARCIAL', obs, en).then(r => { busy(false); rAlm(); const fin = (r && r.estado) || 'PARCIAL', fl = faltan(v, en);
+      avisoDlg(v.numero + ': ' + fin, `<p>El vale quedó <b>${esc(fin)}</b>.</p>`, v.solicitante, v.celSolicitante, msgSol(v, fin, (fl ? 'Faltó:\n' + fl : '') + (obs ? '\nObs.: ' + obs : ''))); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); };
 }
 function editar(v, ajeno) {
   const go = () => { st.draft = { editing: v.numero, id: 'ed-' + v.numero, ajeno: ajeno ? v.solicitante : '', items: v.items.map(i => ({ ...i, codigo: i.codigo === 'S/C' ? '' : i.codigo, cantidad: parseFloat(i.cantidad) || 0 })) };
@@ -476,17 +482,17 @@ const credHTML = (r, t) => `<h2>${t}</h2><p>Comparte estos datos con <b>${esc(r.
 const credCopy = r => { $('cpC').onclick = () => navigator.clipboard.writeText(`Hola ${r.nombre}, tu acceso a la app de Pedido de Materiales Torre Blanca:\n${base()}\nUsuario: ${r.usuario}\nClave: ${r.clave}`).then(() => toast('Mensaje copiado'), () => {}); };
 const rolOpts = sel => Object.entries(ROLN).map(([k, n]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${n}</option>`).join('');
 $('newU').onclick = () => {
-  dlg(`<h2>Crear usuario</h2><form id="fU"><label>Nombre y apellidos *<input class="inp" id="uN" required placeholder="Ej.: Juan Carlos Ayala Pari"></label><label>Área *<input class="inp" id="uA" list="areas" required></label><label>Rol *<select class="inp" id="uR">${rolOpts('SOLICITANTE')}</select></label>
+  dlg(`<h2>Crear usuario</h2><form id="fU"><label>Nombre y apellidos *<input class="inp" id="uN" required placeholder="Ej.: Juan Carlos Ayala Pari"></label><label>Área *<input class="inp" id="uA" list="areas" required></label><label>Rol *<select class="inp" id="uR">${rolOpts('SOLICITANTE')}</select></label><label>Celular (WhatsApp)<input class="inp" id="uC" type="tel" inputmode="numeric" placeholder="Ej.: 987654321"></label>
   <p class="hint">Solicitante: pide materiales. Supervisor: da el V°B° a los vales que le asignan (sus propios vales salen aprobados). Almacén: ve todos los vales y despacha. Administrador: además crea usuarios.</p><div class="rw"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel">Crear</button></div></form>`);
   $('fU').onsubmit = e => { e.preventDefault(); busy(true, 'Creando…');
-    call('crearUsuario', { nombre: $('uN').value, area: $('uA').value, rol: $('uR').value }).then(r => { busy(false); dlg(credHTML(r, 'Usuario creado')); credCopy(r); rAdm(); refreshSups(); })
+    call('crearUsuario', { nombre: $('uN').value, area: $('uA').value, rol: $('uR').value, celular: $('uC').value }).then(r => { busy(false); dlg(credHTML(r, 'Usuario creado')); credCopy(r); rAdm(); refreshSups(); })
       .catch(err => { busy(false); toast(err.message); }); };
 };
 $('usL').onclick = e => { const b = e.target.closest('[data-us]'); if (!b) return; const u = USRS.find(x => x.usuario === b.dataset.us);
-  dlg(`<h2>${esc(u.nombre)}</h2><p>Usuario: <b>${esc(u.usuario)}</b></p><label>Área<input class="inp" id="eA" list="areas" value="${esc(u.area)}"></label><label>Rol<select class="inp" id="eR">${rolOpts(u.rol)}</select></label>
+  dlg(`<h2>${esc(u.nombre)}</h2><p>Usuario: <b>${esc(u.usuario)}</b></p><label>Área<input class="inp" id="eA" list="areas" value="${esc(u.area)}"></label><label>Rol<select class="inp" id="eR">${rolOpts(u.rol)}</select></label><label>Celular (WhatsApp)<input class="inp" id="eC" type="tel" inputmode="numeric" value="${esc(u.cel || '')}" placeholder="Ej.: 987654321"></label>
   <div class="rw"><button class="btn" id="eK">Nueva clave</button><button class="btn ${u.activo ? 'no' : 'ok'}" id="eT">${u.activo ? 'Desactivar' : 'Activar'}</button></div><div class="rw"><button class="btn" data-x>Cerrar</button><button class="btn yel" id="eS">Guardar</button></div>`);
   const done = m => { busy(false); toast(m); close(); rAdm(); refreshSups(); }, fail = err => { busy(false); toast(err.message); };
-  $('eS').onclick = () => { busy(true, 'Guardando…'); call('cambiarUsuario', u.usuario, { area: $('eA').value, rol: $('eR').value }).then(() => done('Usuario actualizado'), fail); };
+  $('eS').onclick = () => { busy(true, 'Guardando…'); call('cambiarUsuario', u.usuario, { area: $('eA').value, rol: $('eR').value, celular: $('eC').value }).then(() => done('Usuario actualizado'), fail); };
   $('eT').onclick = () => { busy(true, 'Guardando…'); call('cambiarUsuario', u.usuario, { activo: !u.activo }).then(() => done(u.activo ? 'Usuario desactivado' : 'Usuario activado'), fail); };
   $('eK').onclick = () => { busy(true, 'Generando…'); call('nuevaClave', u.usuario).then(r => { busy(false); dlg(credHTML(r, 'Nueva clave')); credCopy(r); }, fail); };
 };
@@ -567,6 +573,25 @@ async function descargarPDF(v) {
 
 /* ---- QR de la app ---- */
 const base = () => location.href.split(/[?#]/)[0].replace(/index\.html$/, '');
+/* ---- Avisos por WhatsApp: abre WhatsApp con el mensaje escrito; la persona solo toca Enviar ---- */
+const waUrl = (cel, txt) => 'https://wa.me/' + (String(cel || '').replace(/\D/g, '')) + '?text=' + encodeURIComponent(txt);
+const abrirWA = (cel, txt) => { const w = window.open(waUrl(cel, txt), '_blank'); if (!w) location.href = waUrl(cel, txt); };
+const nom1 = n => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p.charAt(0) + p.slice(1).toLowerCase(); };
+const WA_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="vertical-align:-5px;margin-right:8px"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
+const waBtn = (id, label) => `<button class="btn wa" id="${id}" style="width:100%;margin-top:10px">${WA_SVG}${esc(label)}</button>`;
+const sinCel = (nombre, cel) => cel ? '' : `<p class="hint">${esc(nombre)} no tiene celular registrado: WhatsApp te pedirá elegir el contacto.</p>`;
+/** Diálogo final con botón para avisar por WhatsApp. */
+function avisoDlg(titulo, cuerpo, nombre, cel, txt, alCerrar) {
+  dlg(`<h2>${titulo}</h2>${cuerpo}${waBtn('waGo', 'Avisar a ' + nom1(nombre) + ' por WhatsApp')}${sinCel(nombre, cel)}<button class="btn pri" id="waNo" style="width:100%;margin-top:10px">Listo</button>`);
+  $('waGo').onclick = () => abrirWA(cel, txt);
+  $('waNo').onclick = () => { close(); if (alCerrar) alCerrar(); };
+}
+const msgSup = (num, n, area, sup) => `Hola ${nom1(sup)}, registré el vale de pedido de materiales *${num}* (${n} material${n == 1 ? '' : 'es'}, área ${area}). Necesito tu V°B° en la app: ${base()}`;
+const msgSol = (v, estado, extra) => {
+  const t = { 'APROBADO': 'ya tiene el V°B° del supervisor y pasó al almacén', 'RECHAZADO': 'fue rechazado', 'DESPACHADO': 'ya fue despachado por almacén, puedes recogerlo', 'PARCIAL': 'fue despachado de forma parcial' }[estado] || ('está ' + estado);
+  return `Hola ${nom1(v.solicitante)}, tu vale *${v.numero}* ${t}.${extra ? '\n' + extra : ''}\nRevísalo en la app: ${base()}`;
+};
+const faltan = (v, en) => (v.items || []).map((i, k) => { const p = Number(i.cantidad) || 0, e = en ? Number(en[k]) : p; return e < p ? `• ${i.descripcion}: ${e > 0 ? e + ' de ' + p + ' ' + (i.um || '') : 'no hay'}` : ''; }).filter(Boolean).join('\n');
 const loadJs = src => new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
 let qrData = '';
 function rQr() {
@@ -586,8 +611,10 @@ $('qrDl').onclick = () => { if (!qrData) return; fetch(qrData).then(r => r.blob(
 $('meBtn').onclick = () => {
   dlg(`<h2>${esc(ses.user.nombre)}</h2><p>Usuario: <b>${esc(ses.user.usuario)}</b> · ${esc(ROLN[ses.user.rol] || ses.user.rol)} · ${esc(ses.user.area)}</p>
   <form id="fK"><label>Clave actual<input class="inp" id="k1" type="password" required></label><label>Clave nueva<input class="inp" id="k2" type="password" minlength="4" required></label><button class="btn" style="width:100%;margin-top:10px">Cambiar mi clave</button></form>
+  <form id="fC"><label>Mi celular (WhatsApp)<input class="inp" id="mC" type="tel" inputmode="numeric" value="${esc(ses.user.cel || '')}" placeholder="Ej.: 987654321"></label><button class="btn" style="width:100%;margin-top:10px">Guardar mi celular</button><p class="hint">Sirve para que te avisen por WhatsApp cuando tu vale avance.</p></form>
   <div class="rw"><button class="btn no" id="out">Cerrar sesión</button><button class="btn pri" data-x>Cerrar</button></div>`);
   $('fK').onsubmit = e => { e.preventDefault(); busy(true, 'Guardando…'); call('cambiarMiClave', $('k1').value, $('k2').value).then(r => { busy(false); ses = { token: r.token, user: r.user }; LS.set('tb-ses', ses); close(); toast('Clave cambiada'); }).catch(err => { busy(false); toast(err.message); }); };
+  $('fC').onsubmit = e => { e.preventDefault(); busy(true, 'Guardando…'); call('miCelular', $('mC').value).then(r => { busy(false); ses.user.cel = r.cel; LS.set('tb-ses', ses); close(); toast(r.cel ? 'Celular guardado' : 'Celular borrado'); }).catch(err => { busy(false); toast(err.message); }); };
   $('out').onclick = () => { close(); salir(''); };
 };
 
