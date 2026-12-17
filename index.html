@@ -97,6 +97,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 <main class="wrap" id="vCat">
   <div class="net hide" id="net"><span id="netTx"></span><button id="retry">Reintentar</button></div>
   <div class="srch"><input id="q" type="search" placeholder="Buscar en todas las familias…" aria-label="Buscar material" autocomplete="off"></div>
+  <button class="addsc hide" id="newMat" style="margin:4px 0 6px">+ Agregar material al catálogo</button>
   <div id="famView"><p class="cnt" style="margin-top:6px">Elige la familia del material que necesitas.</p><div class="gal" id="gal"></div></div>
   <div id="listView" class="hide"><div class="fhead"><button class="sm" id="famBack">‹ Familias</button><h2 id="famT"></h2></div><div class="cnt" id="cnt"></div><div id="res"></div></div>
 </main>
@@ -336,6 +337,41 @@ $('gal').onclick = e => { const b = e.target.closest('[data-fam]'); if (!b) retu
 $('famBack').onclick = () => { fam = ''; $('q').value = ''; rCat(); window.scrollTo(0, 0); };
 $('res').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openItem(b.dataset.c); };
 $('q').oninput = rCat;
+
+/* ---- Alta de materiales (solo Almacén y Administrador) ---- */
+function limpiarMat(m) { const t = v => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase(); return [t(m.codigo).replace(/\s/g, ''), t(m.descripcion), t(m.um), t(m.familia)]; }
+function errorMat(r) {
+  if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(r[0])) return 'El código solo puede llevar letras, números, punto o guion';
+  if (r[1].length < 3) return 'Escribe la descripción del material';
+  if (!r[2]) return 'Falta la unidad';
+  if (!r[3]) return 'Falta la familia';
+  return r.slice(1).some(v => /^[=+@-]/.test(v)) ? 'Los datos no pueden empezar con =, +, - ni @' : '';
+}
+$('newMat').onclick = () => {
+  const ums = [...new Set(CAT.map(r => r[2]).filter(Boolean))].sort();
+  dlg(`<h2>Agregar material</h2><p class="hint">Quedará disponible en el catálogo para todos los usuarios.</p><form id="fMat">
+  <label>Código *<input class="inp" id="matC" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej.: 70127800"></label>
+  <label>Descripción *<input class="inp" id="mD" required maxlength="80" autocomplete="off" autocapitalize="characters"></label>
+  <label>Unidad *<select class="inp" id="mU" required><option value="">— Elige la unidad —</option>${ums.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
+  <label>Familia *<select class="inp" id="mF" required><option value="">— Elige la familia —</option>${families().map(f => `<option ${f === fam ? 'selected' : ''}>${esc(f)}</option>`).join('')}${isAdm() ? '<option value="+">+ Crear familia nueva…</option>' : ''}</select></label>
+  <label id="mNL" class="hide">Nombre de la familia nueva *<input class="inp" id="mN" maxlength="30" autocapitalize="characters"></label>
+  <div class="err" id="mE" role="alert"></div>
+  <div class="rw" style="margin-top:4px"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel" id="mOk">Guardar</button></div></form>`);
+  let avisado = '';
+  const aviso = m => { $('mE').textContent = m; };
+  $('mF').onchange = () => { const n = $('mF').value === '+'; $('mNL').classList.toggle('hide', !n); $('mN').required = n; if (n) $('mN').focus(); };
+  $('matC').onchange = () => { const x = byCode($('matC').value.trim()); aviso(x ? 'Ese código ya existe: ' + x[1] : ''); };
+  $('fMat').onsubmit = e => { e.preventDefault();
+    const m = { codigo: $('matC').value, descripcion: $('mD').value, um: $('mU').value, familia: $('mF').value === '+' ? $('mN').value : $('mF').value };
+    const r = limpiarMat(m), err = errorMat(r); if (err) return aviso(err);
+    const x = byCode(r[0]); if (x) return aviso('Ese código ya existe: ' + x[1]);
+    const igual = CAT.find(k => norm(k[1]) === norm(r[1]));
+    if (igual && avisado !== r[1]) { avisado = r[1]; $('mOk').textContent = 'Guardar igual'; return aviso('Ya hay un material con esa descripción, código ' + igual[0] + '. Revisa antes de guardar.'); }
+    busy(true, 'Guardando material…');
+    call('agregarMaterial', { codigo: r[0], descripcion: r[1], um: r[2], familia: r[3] }).then(n => { busy(false);
+      CAT = CAT.filter(k => norm(k[0]) !== norm(n[0])).concat([n]); LS.set('tb-cat', CAT); close(); fam = n[3]; $('q').value = n[0]; render(); toast('Material agregado: ' + n[0]);
+    }).catch(er => { busy(false); if ($('mE')) aviso(er.message || 'Sin conexión. No se guardó.'); }); };
+};
 
 /* ---- Mi vale ---- */
 const F = ['fecha', 'area', 'cliente', 'aplicacion', 'cc', 'orden', 'ofab', 'supervisor'];
@@ -631,6 +667,7 @@ const NAV = [
 ];
 const TT = { Cat: 'Pedido de material', Vale: 'Mi vale', Mis: 'Mis pedidos', Apr: 'Dar V°B°', Alm: 'Almacén · Despacho', Adm: 'Administración' };
 function buildNav() {
+  $('newMat').classList.toggle('hide', !isAlm());
   $('nav').innerHTML = NAV.filter(n => n[3]()).map(n => `<button data-v="${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${n[2]}</svg>${n[1]}${n[0] === 'Vale' ? '<span class="bd hide" id="bd">0</span>' : n[0] === 'Apr' ? '<span class="bd hide" id="bdA">0</span>' : ''}</button>`).join('');
 }
 $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); };
@@ -648,7 +685,7 @@ function loadCat() { call('getCatalogo').then(c => { if (c && c.length) { CAT = 
   .catch(e => { $('net').classList.remove('hide'); $('netTx').textContent = 'Sin conexión con la hoja. Puedes armar tu vale y finalizarlo luego.'; }); }
 $('retry').onclick = loadCat;
 function refreshSups() { call('yo').then(r => { ses.user = r.user; SUPS = r.supervisores; if (r.areas && r.areas.length) { AREAS = r.areas; LS.set('tb-areas', AREAS); fillAreas(); } LS.set('tb-ses', ses); LS.set('tb-sups', SUPS); }).catch(() => {}); }
-function entrar() { loadSt(); $('pLogo').src = LOGO; fillAreas(); setTimeout(() => { if (esSup()) call('porAprobar').then(l => aprBadge(l.length)).catch(() => {}); }, 300); $('vLogin').classList.add('hide'); $('app').classList.remove('hide'); buildNav(); badge(); setView('Cat'); loadCat(); refreshSups(); }
+function entrar() { fam = ''; $('q').value = ''; loadSt(); $('pLogo').src = LOGO; fillAreas(); setTimeout(() => { if (esSup()) call('porAprobar').then(l => aprBadge(l.length)).catch(() => {}); }, 300); $('vLogin').classList.add('hide'); $('app').classList.remove('hide'); buildNav(); badge(); setView('Cat'); loadCat(); refreshSups(); }
 /* ---- Seguridad: la sesión se cierra sola tras INACT_MIN minutos sin uso (también si la app quedó abierta o en segundo plano) ---- */
 const INACT_MIN = 480;   // 8 horas sin uso
 const durTxt = m => m % 60 === 0 ? (m / 60) + (m === 60 ? ' hora' : ' horas') : m + ' minutos';
