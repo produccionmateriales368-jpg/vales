@@ -77,7 +77,8 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 
 <style>
 .srch{position:sticky;top:66px;z-index:3;background:var(--bg);padding:12px 0 6px}
-.srch input{width:100%;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-size:17px}
+.srch input{width:100%;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:0 12px 0 50px;font-size:17px}
+.srch button{position:absolute;left:2px;top:14px;width:46px;height:46px;border:0;background:none;color:var(--brand);display:grid;place-items:center}.srch button svg{width:24px;height:24px}
 .cnt{font-size:13px;color:var(--mut);margin:4px 2px 8px}
 .gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .fam{position:relative;text-align:left;border:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 4px 14px #0000000f;display:flex;flex-direction:column}
@@ -96,7 +97,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 </style>
 <main class="wrap" id="vCat">
   <div class="net hide" id="net"><span id="netTx"></span><button id="retry">Reintentar</button></div>
-  <div class="srch"><input id="q" type="search" placeholder="Buscar en todas las familias…" aria-label="Buscar material" autocomplete="off"></div>
+  <div class="srch"><button type="button" id="qGo" aria-label="Buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><input id="q" type="search" placeholder="Buscar en todas las familias…" aria-label="Buscar material" autocomplete="off"></div>
   <div id="famView"><p class="cnt" style="margin-top:6px">Elige la familia del material que necesitas.</p><div class="gal" id="gal"></div></div>
   <div id="listView" class="hide"><div class="fhead"><button class="sm" id="famBack">‹ Familias</button><h2 id="famT"></h2></div><div class="cnt" id="cnt"></div><div id="res"></div></div>
 </main>
@@ -180,7 +181,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 </main>
 
 <main class="wrap hide" id="vAlm">
-  <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><div style="flex:1"><h2 style="margin:0">Catálogo</h2><p style="margin:2px 0 0;font-size:13px">¿Llegó un material nuevo?</p></div><button class="btn yel" id="newMat" style="height:42px;flex:none">+ Agregar material</button></div>
+  <div class="card" style="padding:12px 14px"><h2 style="margin:0 0 8px">Catálogo de materiales</h2><div class="rw" style="margin:0"><button class="btn yel" id="newMat" style="height:44px;padding:0 8px">+ Agregar</button><button class="btn" id="edMat" style="height:44px;padding:0 8px">Editar o eliminar</button></div></div>
   <div class="hd2"><div class="chips" id="almTabs"><button aria-pressed="true" data-e="APROBADO">Por despachar</button><button aria-pressed="false" data-e="DESPACHADO">Despachados</button><button aria-pressed="false" data-e="">Todos</button></div><button class="sm" id="refAlm">Actualizar</button></div>
   <div id="almL"></div>
 </main>
@@ -337,6 +338,8 @@ $('gal').onclick = e => { const b = e.target.closest('[data-fam]'); if (!b) retu
 $('famBack').onclick = () => { fam = ''; $('q').value = ''; rCat(); window.scrollTo(0, 0); };
 $('res').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openItem(b.dataset.c); };
 $('q').oninput = rCat;
+$('q').onkeydown = e => { if (e.key === 'Enter') $('q').blur(); };
+$('qGo').onclick = () => $('q').focus();
 
 /* ---- Alta de materiales (solo Almacén y Administrador) ---- */
 function limpiarMat(m) { const t = v => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase(); return [t(m.codigo).replace(/\s/g, ''), t(m.descripcion), t(m.um), t(m.familia)]; }
@@ -347,31 +350,55 @@ function errorMat(r) {
   if (!r[3]) return 'Falta la familia';
   return r.slice(1).some(v => /^[=+@-]/.test(v)) ? 'Los datos no pueden empezar con =, +, - ni @' : '';
 }
-$('newMat').onclick = () => {
+const mismoMat = (a, b) => a[0] === b[0] && a[1] === b[1];
+function formMat(o) {
   const ums = [...new Set(CAT.map(r => r[2]).filter(Boolean))].sort();
-  dlg(`<h2>Agregar material</h2><p class="hint">Quedará disponible en el catálogo para todos los usuarios.</p><form id="fMat">
-  <label>Código *<input class="inp" id="matC" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej.: 70127800"></label>
-  <label>Descripción *<input class="inp" id="mD" required maxlength="80" autocomplete="off" autocapitalize="characters"></label>
-  <label>Unidad *<select class="inp" id="mU" required><option value="">— Elige la unidad —</option>${ums.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
-  <label>Familia *<select class="inp" id="mF" required><option value="">— Elige la familia —</option>${families().map(f => `<option>${esc(f)}</option>`).join('')}${isAdm() ? '<option value="+">+ Crear familia nueva…</option>' : ''}</select></label>
+  dlg(`<h2>${o ? 'Editar material' : 'Agregar material'}</h2><p class="hint">${o ? 'El cambio se verá en los pedidos nuevos. Los vales ya hechos no cambian.' : 'Quedará disponible en el catálogo para todos los usuarios.'}</p><form id="fMat">
+  <label>Código *<input class="inp" id="matC" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej.: 70127800" value="${o ? esc(o[0]) : ''}"></label>
+  <label>Descripción *<input class="inp" id="mD" required maxlength="80" autocomplete="off" autocapitalize="characters" value="${o ? esc(o[1]) : ''}"></label>
+  <label>Unidad *<select class="inp" id="mU" required><option value="">— Elige la unidad —</option>${ums.map(u => `<option ${o && o[2] === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+  <label>Familia *<select class="inp" id="mF" required><option value="">— Elige la familia —</option>${families().map(f => `<option ${o && o[3] === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}${isAdm() ? '<option value="+">+ Crear familia nueva…</option>' : ''}</select></label>
   <label id="mNL" class="hide">Nombre de la familia nueva *<input class="inp" id="mN" maxlength="30" autocapitalize="characters"></label>
   <div class="err" id="mE" role="alert"></div>
-  <div class="rw" style="margin-top:4px"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel" id="mOk">Guardar</button></div></form>`);
+  <div class="rw" style="margin-top:4px"><button type="button" class="btn" ${o ? 'id="mBack"' : 'data-x'}>${o ? 'Volver' : 'Cancelar'}</button><button class="btn yel" id="mOk">Guardar</button></div>
+  ${o ? '<button type="button" class="btn no" id="mDel" style="width:100%;margin-top:10px">Eliminar del catálogo</button>' : ''}</form>`);
   let avisado = '';
   const aviso = m => { $('mE').textContent = m; };
+  const repetido = c => CAT.find(k => norm(k[0]) === norm(c) && !(o && norm(o[0]) === norm(c)));
+  const falla = er => { busy(false); if ($('mE')) aviso(er.message || 'Sin conexión. No se guardó.'); else toast(er.message || 'Sin conexión'); };
   $('mF').onchange = () => { const n = $('mF').value === '+'; $('mNL').classList.toggle('hide', !n); $('mN').required = n; if (n) $('mN').focus(); };
-  $('matC').onchange = () => { const x = byCode($('matC').value.trim()); aviso(x ? 'Ese código ya existe: ' + x[1] : ''); };
+  $('matC').onchange = () => { const x = repetido($('matC').value.trim()); aviso(x ? 'Ese código ya existe: ' + x[1] : ''); };
+  if (o) { $('mBack').onclick = () => buscarMat(); $('mDel').onclick = () => borrarMat(o); }
   $('fMat').onsubmit = e => { e.preventDefault();
-    const m = { codigo: $('matC').value, descripcion: $('mD').value, um: $('mU').value, familia: $('mF').value === '+' ? $('mN').value : $('mF').value };
-    const r = limpiarMat(m), err = errorMat(r); if (err) return aviso(err);
-    const x = byCode(r[0]); if (x) return aviso('Ese código ya existe: ' + x[1]);
-    const igual = CAT.find(k => norm(k[1]) === norm(r[1]));
+    const r = limpiarMat({ codigo: $('matC').value, descripcion: $('mD').value, um: $('mU').value, familia: $('mF').value === '+' ? $('mN').value : $('mF').value });
+    if (o && r.every((v, k) => v === o[k])) return aviso('No cambiaste ningún dato.');
+    const err = errorMat(o && r[0] === norm(o[0]).replace(/\s/g, '') ? ['X', r[1], r[2], r[3]] : r); if (err) return aviso(err);
+    const x = repetido(r[0]); if (x) return aviso('Ese código ya existe: ' + x[1]);
+    const igual = CAT.find(k => norm(k[1]) === norm(r[1]) && !(o && mismoMat(k, o)));
     if (igual && avisado !== r[1]) { avisado = r[1]; $('mOk').textContent = 'Guardar igual'; return aviso('Ya hay un material con esa descripción, código ' + igual[0] + '. Revisa antes de guardar.'); }
     busy(true, 'Guardando material…');
-    call('agregarMaterial', { codigo: r[0], descripcion: r[1], um: r[2], familia: r[3] }).then(n => { busy(false);
-      CAT = CAT.filter(k => norm(k[0]) !== norm(n[0])).concat([n]); LS.set('tb-cat', CAT); close(); render(); toast('Agregado al catálogo: ' + n[0] + ' · ' + n[1].slice(0, 30));
-    }).catch(er => { busy(false); if ($('mE')) aviso(er.message || 'Sin conexión. No se guardó.'); }); };
-};
+    const m = { codigo: r[0], descripcion: r[1], um: r[2], familia: r[3] };
+    (o ? call('editarMaterial', o[0], o[1], m) : call('agregarMaterial', m)).then(n => { busy(false);
+      CAT = o ? CAT.map(k => mismoMat(k, o) ? n : k) : CAT.concat([n]); LS.set('tb-cat', CAT); render(); toast((o ? 'Material actualizado: ' : 'Agregado al catálogo: ') + n[0] + ' · ' + n[1].slice(0, 30));
+      if (o) buscarMat(); else close();
+    }).catch(falla); };
+}
+let matQ = '';
+function buscarMat() {
+  dlg(`<h2>Editar o eliminar material</h2><p class="hint">Busca por código o descripción y toca el material.</p><input class="inp" id="bM" type="search" autocomplete="off" placeholder="Código o descripción" aria-label="Buscar material" value="${esc(matQ)}"><div id="bR" style="margin:10px 0;min-height:200px"></div><button class="btn" data-x style="width:100%">Cerrar</button>`);
+  let l = [];
+  const pinta = () => { matQ = $('bM').value; l = matQ.trim() ? search(matQ, '').slice(0, 30) : [];
+    $('bR').innerHTML = !matQ.trim() ? '<div class="empty">Escribe para buscar.</div>' : l.length ? l.map((x, k) => `<button class="it" data-m="${k}"><b>${esc(x[0])}</b><span class="d">${esc(x[1])}</span><span class="m">${esc(x[2])} · ${esc(x[3])}</span></button>`).join('') + (l.length === 30 ? '<p class="hint">Se muestran 30. Escribe más para afinar.</p>' : '') : '<div class="empty">No se encontró.</div>'; };
+  $('bM').oninput = pinta; $('bR').onclick = e => { const b = e.target.closest('[data-m]'); if (b) formMat(l[+b.dataset.m]); };
+  pinta(); if (!matQ) $('bM').focus();
+}
+function borrarMat(o) {
+  dlg(`<h2>¿Eliminar este material?</h2><div class="big">${esc(o[0])}</div><p><b>${esc(o[1])}</b></p><p>Ya no saldrá en el catálogo. Los vales ya hechos no cambian.</p><div class="rw"><button class="btn" id="dNo">Cancelar</button><button class="btn no" id="dSi">Sí, eliminar</button></div>`);
+  $('dNo').onclick = () => formMat(o);
+  $('dSi').onclick = () => { busy(true, 'Eliminando…'); call('eliminarMaterial', o[0], o[1]).then(() => { busy(false); CAT = CAT.filter(k => !mismoMat(k, o)); LS.set('tb-cat', CAT); render(); matQ = ''; buscarMat(); toast('Eliminado del catálogo: ' + o[0]); }).catch(er => { busy(false); toast(er.message || 'Sin conexión. No se eliminó.'); }); };
+}
+$('newMat').onclick = () => formMat(null);
+$('edMat').onclick = () => { matQ = ''; buscarMat(); };
 
 /* ---- Mi vale ---- */
 const F = ['fecha', 'area', 'cliente', 'aplicacion', 'cc', 'orden', 'ofab', 'supervisor'];
@@ -658,7 +685,7 @@ $('meBtn').onclick = () => {
 
 /* ---- Sesión y navegación ---- */
 const NAV = [
-  ['Cat', 'Pedido', '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', () => true],
+  ['Cat', 'Pedido', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', () => true],
   ['Vale', 'Mi vale', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', () => true],
   ['Mis', 'Mis pedidos', '<path d="M4 6h16M4 12h16M4 18h10"/>', () => true],
   ['Apr', 'Aprobar', '<path d="M4 12l5 5L20 6"/>', () => esSup()],
@@ -669,7 +696,7 @@ const TT = { Cat: 'Pedido de material', Vale: 'Mi vale', Mis: 'Mis pedidos', Apr
 function buildNav() {
   $('nav').innerHTML = NAV.filter(n => n[3]()).map(n => `<button data-v="${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${n[2]}</svg>${n[1]}${n[0] === 'Vale' ? '<span class="bd hide" id="bd">0</span>' : n[0] === 'Apr' ? '<span class="bd hide" id="bdA">0</span>' : ''}</button>`).join('');
 }
-$('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); };
+$('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === 'Cat') { fam = ''; $('q').value = ''; } setView(b.dataset.v); };
 function setView(v) { view = v; ['Cat', 'Vale', 'Mis', 'Apr', 'Alm', 'Adm'].forEach(x => $('v' + x).classList.toggle('hide', x !== v));
   document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('ttl').textContent = TT[v]; $('sub').textContent = ses.user.nombre + ' · ' + ses.user.area;
