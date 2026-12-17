@@ -97,7 +97,6 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 <main class="wrap" id="vCat">
   <div class="net hide" id="net"><span id="netTx"></span><button id="retry">Reintentar</button></div>
   <div class="srch"><input id="q" type="search" placeholder="Buscar en todas las familias…" aria-label="Buscar material" autocomplete="off"></div>
-  <button class="addsc hide" id="newMat" style="margin:4px 0 6px">+ Agregar material al catálogo</button>
   <div id="famView"><p class="cnt" style="margin-top:6px">Elige la familia del material que necesitas.</p><div class="gal" id="gal"></div></div>
   <div id="listView" class="hide"><div class="fhead"><button class="sm" id="famBack">‹ Familias</button><h2 id="famT"></h2></div><div class="cnt" id="cnt"></div><div id="res"></div></div>
 </main>
@@ -181,6 +180,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 </main>
 
 <main class="wrap hide" id="vAlm">
+  <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><div style="flex:1"><h2 style="margin:0">Catálogo</h2><p style="margin:2px 0 0;font-size:13px">¿Llegó un material nuevo?</p></div><button class="btn yel" id="newMat" style="height:42px;flex:none">+ Agregar material</button></div>
   <div class="hd2"><div class="chips" id="almTabs"><button aria-pressed="true" data-e="APROBADO">Por despachar</button><button aria-pressed="false" data-e="DESPACHADO">Despachados</button><button aria-pressed="false" data-e="">Todos</button></div><button class="sm" id="refAlm">Actualizar</button></div>
   <div id="almL"></div>
 </main>
@@ -353,7 +353,7 @@ $('newMat').onclick = () => {
   <label>Código *<input class="inp" id="matC" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej.: 70127800"></label>
   <label>Descripción *<input class="inp" id="mD" required maxlength="80" autocomplete="off" autocapitalize="characters"></label>
   <label>Unidad *<select class="inp" id="mU" required><option value="">— Elige la unidad —</option>${ums.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
-  <label>Familia *<select class="inp" id="mF" required><option value="">— Elige la familia —</option>${families().map(f => `<option ${f === fam ? 'selected' : ''}>${esc(f)}</option>`).join('')}${isAdm() ? '<option value="+">+ Crear familia nueva…</option>' : ''}</select></label>
+  <label>Familia *<select class="inp" id="mF" required><option value="">— Elige la familia —</option>${families().map(f => `<option>${esc(f)}</option>`).join('')}${isAdm() ? '<option value="+">+ Crear familia nueva…</option>' : ''}</select></label>
   <label id="mNL" class="hide">Nombre de la familia nueva *<input class="inp" id="mN" maxlength="30" autocapitalize="characters"></label>
   <div class="err" id="mE" role="alert"></div>
   <div class="rw" style="margin-top:4px"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel" id="mOk">Guardar</button></div></form>`);
@@ -369,7 +369,7 @@ $('newMat').onclick = () => {
     if (igual && avisado !== r[1]) { avisado = r[1]; $('mOk').textContent = 'Guardar igual'; return aviso('Ya hay un material con esa descripción, código ' + igual[0] + '. Revisa antes de guardar.'); }
     busy(true, 'Guardando material…');
     call('agregarMaterial', { codigo: r[0], descripcion: r[1], um: r[2], familia: r[3] }).then(n => { busy(false);
-      CAT = CAT.filter(k => norm(k[0]) !== norm(n[0])).concat([n]); LS.set('tb-cat', CAT); close(); fam = n[3]; $('q').value = n[0]; render(); toast('Material agregado: ' + n[0]);
+      CAT = CAT.filter(k => norm(k[0]) !== norm(n[0])).concat([n]); LS.set('tb-cat', CAT); close(); render(); toast('Agregado al catálogo: ' + n[0] + ' · ' + n[1].slice(0, 30));
     }).catch(er => { busy(false); if ($('mE')) aviso(er.message || 'Sin conexión. No se guardó.'); }); };
 };
 
@@ -667,7 +667,6 @@ const NAV = [
 ];
 const TT = { Cat: 'Pedido de material', Vale: 'Mi vale', Mis: 'Mis pedidos', Apr: 'Dar V°B°', Alm: 'Almacén · Despacho', Adm: 'Administración' };
 function buildNav() {
-  $('newMat').classList.toggle('hide', !isAlm());
   $('nav').innerHTML = NAV.filter(n => n[3]()).map(n => `<button data-v="${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${n[2]}</svg>${n[1]}${n[0] === 'Vale' ? '<span class="bd hide" id="bd">0</span>' : n[0] === 'Apr' ? '<span class="bd hide" id="bdA">0</span>' : ''}</button>`).join('');
 }
 $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); };
