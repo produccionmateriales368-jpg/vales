@@ -227,6 +227,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 .qty input{height:56px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:center;font-size:24px;font-weight:700}
 .rw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.rw .btn{width:100%}
 .toast{position:fixed;left:50%;bottom:142px;transform:translateX(-50%);background:var(--g);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;font-weight:600;max-width:90vw;text-align:center}
+#vLogin:not(.hide)~.toast{background:var(--y);color:#1d2b10;bottom:28px;padding:12px 22px;border-radius:99px;font-size:17px;box-shadow:0 6px 20px #0005}
 .busy{position:fixed;inset:0;background:#000a;z-index:30;display:grid;place-items:center;color:#fff;font-weight:700}
 .spin{width:44px;height:44px;border-radius:50%;border:5px solid #fff4;border-top-color:var(--y);animation:sp 1s linear infinite;margin:0 auto 12px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -238,6 +239,9 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 </div>
 <style>
 .av{width:46px;height:46px;border-radius:50%;border:3px solid var(--y);background:#fff;color:var(--g);font:700 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;flex:none;display:grid;place-items:center;padding:0}
+.av img,.fcc .ft img,.prev img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.fcc .ft{position:relative;padding:0;cursor:pointer}.fcc .ft .cam{position:absolute;right:-8px;bottom:-6px;width:32px;height:32px;border-radius:50%;background:var(--g);color:#fff;border:3px solid #fff;display:grid;place-items:center}.fcc .ft .cam svg{width:16px;height:16px}
+.prev{width:180px;height:180px;margin:14px auto;border-radius:50%;border:6px solid var(--y);overflow:hidden}
 .fck{position:fixed;inset:0;z-index:9;background:#0009;overflow:auto}
 .fck .in{position:relative;width:min(760px,100%);margin:0 auto;padding:0 14px 24px;display:flex;justify-content:flex-end}
 .fcw{width:min(300px,100%);transform-origin:50% 0;animation:fck .5s cubic-bezier(.3,1.3,.5,1)}
@@ -250,6 +254,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 .fcc .op{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #d6ddd8}.fcc .op button{border:0;background:none;height:50px;font-weight:700;font-size:14px;color:#14201c}.fcc .op button+button{border-left:1px solid #d6ddd8}
 .fcc .sal{width:100%;height:56px;border:0;background:#b3291e;color:#fff;font:700 21px "Barlow Condensed",sans-serif;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:10px}.fcc .sal svg{width:22px;height:22px}
 </style>
+<input type="file" id="fotoIn" accept="image/*" class="hide" aria-label="Elegir foto">
 <div class="fck hide" id="fck" role="dialog" aria-modal="true" aria-label="Mi fotocheck"><div class="in"><div class="fcw"><div class="cinta"></div><div class="fcc" id="fcc"></div></div></div></div>
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div class="toast hide" id="toast"></div>
@@ -688,14 +693,37 @@ $('qrDl').onclick = () => { if (!qrData) return; fetch(qrData).then(r => r.blob(
 
 /* ---- Cuenta ---- */
 const inic = n => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length >= 3 ? p.length - 2 : 1][0] : '')).toUpperCase(); };
+const fotoOk = f => /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(f || '') ? f : '';
+const carita = u => fotoOk(u.foto) ? `<img src="${fotoOk(u.foto)}" alt="">` : esc(inic(u.nombre));
+const pintaAv = () => { if (ses && ses.user) $('meBtn').innerHTML = carita(ses.user); };
+/** Recorta la foto al centro (un poco hacia arriba si es vertical) y la reduce para que pese poco. */
+function leerFoto(file) {
+  return new Promise((ok, ko) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('No se pudo leer esa foto. Prueba con otra.')); };
+    im.onload = () => { const w = im.naturalWidth, h = im.naturalHeight, l = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = 240;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 240); x.drawImage(im, (w - l) / 2, (h - l) * .35, l, l, 0, 0, 240, 240); URL.revokeObjectURL(u);
+      let q = .82, d = c.toDataURL('image/jpeg', q); while (d.length > 44000 && q > .3) { q -= .12; d = c.toDataURL('image/jpeg', q); } ok(d); };
+    im.src = u; });
+}
+function elegirFoto() { const i = $('fotoIn'); i.value = ''; i.click(); }
+function guardarFoto(d) { busy(true, d ? 'Guardando foto…' : 'Quitando foto…');
+  call('miFoto', d).then(r => { busy(false); ses.user.foto = r.foto; LS.set('tb-ses', ses); pintaAv(); close(); toast(d ? '¡Foto guardada!' : 'Foto quitada'); }).catch(e => { busy(false); toast(e.message || 'Sin conexión. No se guardó.'); }); }
+function verFoto(d, nueva) {
+  fckCerrar();
+  dlg(`<h2 style="text-align:center">${nueva ? '¿Así queda bien?' : 'Mi foto'}</h2><div class="prev"><img src="${d}" alt="Vista previa de tu foto"></div><div class="rw"><button class="btn" id="fOtra">Elegir otra</button>${nueva ? '<button class="btn yel" id="fSi">Guardar</button>' : '<button class="btn no" id="fQuita">Quitar foto</button>'}</div><button class="btn" data-x style="width:100%;margin-top:10px">${nueva ? 'Cancelar' : 'Cerrar'}</button>`);
+  $('fOtra').onclick = elegirFoto;
+  if (nueva) $('fSi').onclick = () => guardarFoto(d); else $('fQuita').onclick = () => guardarFoto('');
+}
+$('fotoIn').onchange = e => { const f = e.target.files[0]; if (f) leerFoto(f).then(d => { if (ses) verFoto(d, true); }).catch(er => toast(er.message)); };
 const fckCerrar = () => { $('fck').classList.add('hide'); $('meBtn').setAttribute('aria-expanded', 'false'); };
 $('meBtn').onclick = () => {
   const u = ses.user;
-  $('fcc').innerHTML = `<div class="tp"><i></i><span>TORRE BLANCA</span></div><div class="ft" aria-hidden="true">${esc(inic(u.nombre))}</div><h2>${esc(u.nombre)}</h2><span class="rl">${esc(ROLN[u.rol] || u.rol)}</span><p class="us2">${esc(u.area)} · usuario ${esc(u.usuario)}</p>
+  $('fcc').innerHTML = `<div class="tp"><i></i><span>TORRE BLANCA</span></div><button class="ft" id="fcFoto" aria-label="${fotoOk(u.foto) ? 'Cambiar mi foto' : 'Poner mi foto'}">${carita(u)}<span class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><h2>${esc(u.nombre)}</h2><span class="rl">${esc(ROLN[u.rol] || u.rol)}</span><p class="us2">${esc(u.area)} · usuario ${esc(u.usuario)}</p>
   <div class="op"><button id="fcCel">Mi celular</button><button id="fcCla">Cambiar clave</button></div>
   <button class="sal" id="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>Salir</button>`;
   $('fck').classList.remove('hide'); $('meBtn').setAttribute('aria-expanded', 'true'); $('out').focus({ preventScroll: true });
   $('out').onclick = () => { const n = nom1(u.nombre); salir(''); toast('¡Hasta luego, ' + n + '!'); };
+  $('fcFoto').onclick = () => fotoOk(u.foto) ? verFoto(fotoOk(u.foto), false) : elegirFoto();
   $('fcCel').onclick = () => { fckCerrar(); dlg(`<h2>Mi celular</h2><p class="hint">Sirve para que te avisen por WhatsApp cuando tu vale avance.</p><form id="fC"><label>Celular (WhatsApp)<input class="inp" id="mC" type="tel" inputmode="numeric" value="${esc(ses.user.cel || '')}" placeholder="Ej.: 987654321"></label><div class="rw"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel">Guardar</button></div></form>`);
     $('fC').onsubmit = e => { e.preventDefault(); busy(true, 'Guardando…'); call('miCelular', $('mC').value).then(r => { busy(false); ses.user.cel = r.cel; LS.set('tb-ses', ses); close(); toast(r.cel ? 'Celular guardado' : 'Celular borrado'); }).catch(err => { busy(false); toast(err.message); }); }; };
   $('fcCla').onclick = () => { fckCerrar(); dlg(`<h2>Cambiar clave</h2><form id="fK"><label>Clave actual<input class="inp" id="k1" type="password" autocomplete="current-password" required></label><label>Clave nueva<input class="inp" id="k2" type="password" autocomplete="new-password" minlength="4" required></label><div class="rw"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel">Guardar</button></div></form><p class="hint">Por seguridad, la sesión se cierra sola tras ${durTxt(INACT_MIN)} sin uso y, como máximo, a las 24 horas.</p>`);
@@ -714,7 +742,7 @@ const NAV = [
 ];
 const TT = { Cat: 'Pedido de material', Vale: 'Mi vale', Mis: 'Mis pedidos', Apr: 'Dar V°B°', Alm: 'Almacén · Despacho', Adm: 'Administración' };
 function buildNav() {
-  $('meBtn').textContent = inic(ses.user.nombre);
+  pintaAv();
   $('nav').innerHTML = NAV.filter(n => n[3]()).map(n => `<button data-v="${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${n[2]}</svg>${n[1]}${n[0] === 'Vale' ? '<span class="bd hide" id="bd">0</span>' : n[0] === 'Apr' ? '<span class="bd hide" id="bdA">0</span>' : ''}</button>`).join('');
 }
 $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === 'Cat') { fam = ''; $('q').value = ''; } setView(b.dataset.v); };
@@ -731,7 +759,7 @@ $('fab').onclick = () => view === 'Cat' ? setView('Vale') : enviar();
 function loadCat() { call('getCatalogo').then(c => { if (c && c.length) { CAT = c; LS.set('tb-cat', c); render(); } $('net').classList.add('hide'); })
   .catch(e => { $('net').classList.remove('hide'); $('netTx').textContent = 'Sin conexión con la hoja. Puedes armar tu vale y finalizarlo luego.'; }); }
 $('retry').onclick = loadCat;
-function refreshSups() { call('yo').then(r => { ses.user = r.user; SUPS = r.supervisores; if (r.areas && r.areas.length) { AREAS = r.areas; LS.set('tb-areas', AREAS); fillAreas(); } LS.set('tb-ses', ses); LS.set('tb-sups', SUPS); }).catch(() => {}); }
+function refreshSups() { call('yo').then(r => { ses.user = r.user; SUPS = r.supervisores; if (r.areas && r.areas.length) { AREAS = r.areas; LS.set('tb-areas', AREAS); fillAreas(); } LS.set('tb-ses', ses); LS.set('tb-sups', SUPS); pintaAv(); }).catch(() => {}); }
 function entrar() { fam = ''; $('q').value = ''; loadSt(); $('pLogo').src = LOGO; fillAreas(); setTimeout(() => { if (esSup()) call('porAprobar').then(l => aprBadge(l.length)).catch(() => {}); }, 300); $('vLogin').classList.add('hide'); $('app').classList.remove('hide'); buildNav(); badge(); setView('Cat'); loadCat(); refreshSups(); }
 /* ---- Seguridad: la sesión se cierra sola tras INACT_MIN minutos sin uso (también si la app quedó abierta o en segundo plano) ---- */
 const INACT_MIN = 480;   // 8 horas sin uso
