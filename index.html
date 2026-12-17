@@ -131,12 +131,15 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 @media(max-width:420px){.tr{grid-template-columns:76px 80px minmax(0,1fr) 30px}.tr>*{padding:6px 5px}}
 </style>
 <main class="wrap hide" id="vVale">
+  <div class="net hide" id="exTip"><span><b>Vale de cliente.</b> El cliente recoge material que es suyo. Al registrar queda como entregado, sin V°B°.</span></div>
   <div class="paper">
     <div class="ph"><div><img id="pLogo" alt="Torre Blanca Procesadora"><small>FCORP0050 · rev02</small></div><div style="text-align:center"><h2>PEDIDO DE MATERIALES</h2></div><div class="n">N°<b id="nro">Al finalizar</b></div></div>
     <div class="fg">
       <label>Fecha<input type="date" data-f="fecha"></label>
-      <label class="full">Área * <small style="font-weight:500">(elige de la lista o escribe)</small><input data-f="area" list="areas" placeholder="Elige o escribe el área"></label>
-      <label class="full">Cliente<input data-f="cliente" list="clientes" autocomplete="off" placeholder="Ej.: PROCESADORA TORRE BLANCA S.A.C."></label>
+      <label class="full">Área * <small style="font-weight:500" id="areaTip">(elige de la lista o escribe)</small><input data-f="area" list="areas" placeholder="Elige o escribe el área"></label>
+      <label class="full"><span id="cliL">Cliente</span><input data-f="cliente" list="clientes" autocomplete="off" placeholder="Ej.: PROCESADORA TORRE BLANCA S.A.C."></label>
+      <label class="full exF hide">Quien recoge (nombre y apellido) *<input data-f="recoge" autocomplete="off"></label>
+      <label class="full exF hide">DNI o placa <small style="font-weight:500">(opcional)</small><input data-f="docrec" autocomplete="off"></label>
       <label class="full">Aplicación<input data-f="aplicacion"></label>
       <label>C.C.<input data-f="cc"></label>
       <label>Orden<input data-f="orden"></label>
@@ -148,13 +151,13 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
     <button class="addsc" id="addSc">+ Agregar material sin código</button>
     <div class="supbox" id="supBox"><label>Supervisor que dará el V°B° *<select class="inp" data-f="supervisor" id="supSel"></select></label><p class="hint">Avísale (por llamada o en persona) para que apruebe tu vale desde la app. Recién con su V°B° el vale llega al almacén.</p></div>
     <div class="sig">
-      <div><b id="sigSol"></b><span>Solicitante</span></div>
+      <div><b id="sigSol"></b><span id="sigSolL">Solicitante</span></div>
       <div><b id="sigVobo">&nbsp;</b><span id="sigVoboL">V°B° Supervisor</span></div>
-      <div><b>&nbsp;</b><span>Almacén</span></div>
+      <div><b id="sigAlm">&nbsp;</b><span>Almacén</span></div>
     </div>
   </div>
   <button class="btn no hide" id="cancelEd" style="width:100%;margin-top:12px">Cancelar edición</button>
-  <p class="hint">Tu nombre sale como firma del solicitante. El supervisor firma al dar su V°B° en la app y el almacén firma al despachar.</p>
+  <p class="hint" id="valeTip">Tu nombre sale como firma del solicitante. El supervisor firma al dar su V°B° en la app y el almacén firma al despachar.</p>
 </main>
 
 <style>
@@ -163,7 +166,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 .st{font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;align-self:start;white-space:nowrap}
 .st.POR_APROBAR{background:light-dark(#fff3b0,#3a3412);color:light-dark(#7a5a00,#fbd35c)}.st.APROBADO{background:light-dark(#e3eefa,#1c2a3a);color:light-dark(#22548a,#9cc4f0)}.st.DESPACHADO{background:#178a4a22;color:var(--ok)}.st.PARCIAL{background:#f05a0a22;color:var(--o)}.st.RECHAZADO{background:#d0372a22;color:var(--no)}.st.ELIMINADO{background:var(--line);color:var(--mut)}
 .vl.APROBADO{border-left-color:#4f86b8}.vl.DESPACHADO{border-left-color:var(--ok)}.vl.RECHAZADO{border-left-color:var(--no)}.vl.PARCIAL{border-left-color:var(--o)}.vl.ELIMINADO{border-left-color:var(--line);opacity:.7}
-.hd2{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;gap:10px}.hd2 h2{font-size:22px}
+.hd2{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;gap:10px}.hd2 h2{font-size:22px}.hd2 .sm{flex:none}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chips button{flex:none;height:36px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:700;padding:0 14px}
 .chips button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
@@ -182,7 +185,8 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 
 <main class="wrap hide" id="vAlm">
   <div class="card" style="padding:12px 14px"><h2 style="margin:0 0 8px">Catálogo de materiales</h2><div class="rw" style="margin:0"><button class="btn yel" id="newMat" style="height:44px;padding:0 8px">+ Agregar</button><button class="btn" id="edMat" style="height:44px;padding:0 8px">Editar o eliminar</button></div></div>
-  <div class="hd2"><div class="chips" id="almTabs"><button aria-pressed="true" data-e="APROBADO">Por despachar</button><button aria-pressed="false" data-e="DESPACHADO">Despachados</button><button aria-pressed="false" data-e="">Todos</button></div><button class="sm" id="refAlm">Actualizar</button></div>
+  <button class="btn pri" id="newCli" style="width:100%;margin-top:12px">+ Vale de cliente que recoge su material</button>
+  <div class="hd2"><div class="chips" id="almTabs"><button aria-pressed="true" data-e="APROBADO">Por despachar</button><button aria-pressed="false" data-e="DESPACHADO">Despachados</button><button aria-pressed="false" data-e="CLIENTES">Clientes</button><button aria-pressed="false" data-e="">Todos</button></div><button class="sm" id="refAlm">Actualizar</button></div>
   <div id="almL"></div>
 </main>
 
@@ -197,7 +201,19 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
 #qrUrl{word-break:break-all;font-size:13px}
 @media(max-width:520px){.qrbox{grid-template-columns:minmax(0,1fr)}.qrimg{margin:0 auto}}
 </style>
+<style>
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.kp div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kp b{display:block;font:700 32px/1.05 "Barlow Condensed",sans-serif}.kp span{font-size:13px;color:var(--mut);line-height:1.3;display:block}
+@media(min-width:620px){.kp{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.br{margin:0 0 12px}.br .l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;font-size:14px;line-height:1.3;align-items:end}.br .l b{white-space:nowrap}.br small{display:block;color:var(--mut);font-size:12px}
+.br i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--brand);margin-top:4px;min-width:3px}.br.f i{background:var(--o)}
+</style>
 <main class="wrap hide" id="vAdm">
+  <div class="chips" id="admTabs" style="margin-top:14px"><button aria-pressed="true" data-a="usr">Usuarios y QR</button><button aria-pressed="false" data-a="pnl">Panel</button></div>
+  <div id="aPnl" class="hide">
+    <div class="chips" id="pnlP" style="margin-top:10px"><button aria-pressed="false" data-p="7">7 días</button><button aria-pressed="true" data-p="30">30 días</button><button aria-pressed="false" data-p="90">90 días</button><button aria-pressed="false" data-p="0">Todo</button></div>
+    <div id="pnl"></div>
+  </div>
+  <div id="aUsr">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center"><h2>Usuarios</h2><button class="btn yel" id="newU" style="height:42px">+ Crear usuario</button></div>
     <p>La app genera el usuario y una clave de 6 dígitos. Compártelos con la persona.</p>
@@ -207,6 +223,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
     <h2>Código QR de la app</h2><p>Un solo QR para que el personal de planta entre a la app. Descárgalo y úsalo en tu diseño.</p>
     <div class="qrbox"><div id="qrImg" class="qrimg"></div><div><p style="margin:0 0 6px;color:var(--ink);font-weight:700">Enlace de la app</p><code id="qrUrl"></code>
     <div class="row" style="margin-top:10px"><button class="btn" id="qrCopy">Copiar enlace</button><button class="btn yel" id="qrDl">Descargar QR (PNG)</button></div></div></div>
+  </div>
   </div>
 </main>
 
@@ -425,9 +442,35 @@ const F = ['fecha', 'area', 'cliente', 'aplicacion', 'cc', 'orden', 'ofab', 'sup
 const esSup = () => ses && (ses.user.rol === 'SUPERVISOR' || ses.user.rol === 'ADMIN');
 const supNom = u => (SUPS.find(x => x.usuario === u) || {}).nombre || '';
 const cls = e => String(e || '').replace(/\s+/g, '_');
+const AREA_CLI = 'CLIENTE EXTERNO', esCli = v => v.area === AREA_CLI;
+let CLIS = [];
+$('newCli').onclick = () => {
+  if (!st.draft.externo) { if (st.draft.items.length || !st.propio) st.propio = st.draft; st.draft = { externo: true, items: [], area: AREA_CLI }; save(); badge(); }
+  setView('Vale'); call('clientesVale').then(l => { CLIS = l; if (st.draft.externo) rVale(); }).catch(() => {});
+};
+/** Termina el vale de cliente y devuelve el pedido propio que estaba a medias. */
+const finCli = () => { st.draft = st.propio || { items: [] }; delete st.propio; save(); badge(); };
+function enviarCliente() {
+  const d = st.draft, miss = [];
+  if (!(d.cliente || '').trim()) miss.push('el cliente'); if ((d.recoge || '').trim().length < 3) miss.push('el nombre de quien recoge');
+  if (!d.items.length) miss.push('al menos un artículo'); if (d.items.some(i => !(i.cantidad > 0))) miss.push('cantidades mayores a 0');
+  if (miss.length) { dlg(`<h2>Falta completar</h2><p>${miss.map(esc).join(', ')}.</p><button class="btn pri" data-x style="width:100%;margin-top:10px">Entendido</button>`); return; }
+  dlg(`<h2>¿Registrar la entrega?</h2><p><b>${esc(d.cliente)}</b> · recoge ${esc(d.recoge)}</p><table class="dt">${d.items.map(i => `<tr><td>${esc(i.descripcion)}</td><td class="n">${esc(i.cantidad)} ${esc(i.um)}</td></tr>`).join('')}</table><p class="hint">Queda como entregado por ti (${esc(ses.user.nombre)}).</p><div class="rw"><button class="btn" data-x>Revisar</button><button class="btn yel" id="okC">Registrar</button></div>`);
+  $('okC').onclick = () => { close(); busy(true, 'Registrando entrega…'); if (!d.id) { d.id = uid(); save(); }
+    const v = { id: d.id, items: d.items }; [...F, 'recoge', 'docrec'].forEach(k => v[k] = d[k] || '');
+    call('guardarValeCliente', v).then(r => { busy(false); finCli(); almE = 'CLIENTES'; $('almTabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.e === almE)); setView('Alm');
+      dlg(`<h2>Entrega registrada</h2><div class="big" style="color:var(--g)">${esc(r.numero)}</div><p>Imprime el PDF y haz que <b>${esc(d.recoge)}</b> firme que recibió.</p><button class="btn yel" id="cPdf" style="width:100%;margin-top:10px">Descargar PDF para firmar</button><button class="btn pri" data-x style="width:100%;margin-top:10px">Listo</button>`);
+      $('cPdf').onclick = () => { busy(true, 'Abriendo…'); call('getVale', r.numero).then(x => { busy(false); descargarPDF(x); }).catch(e => { busy(false); toast(e.message || 'Sin conexión'); }); };
+    }).catch(e => { busy(false); dlg(`<h2>No se pudo registrar</h2><p>${esc(e.message || 'Revisa tu conexión.')}</p><p class="hint">El vale sigue en este equipo; vuelve a intentarlo.</p><button class="btn pri" data-x style="width:100%">Entendido</button>`); }); };
+}
 function rVale() {
-  const d = st.draft; if (!d.fecha) d.fecha = today(); if (!d.area) d.area = ses.user.area; if (d.supervisor == null && st.last.supervisor) d.supervisor = st.last.supervisor;
-  $('nro').textContent = d.editing || 'Al finalizar'; $('cancelEd').classList.toggle('hide', !d.editing);
+  const d = st.draft, fija = ses.user.rol === 'SOLICITANTE' && !!ses.user.area; if (!d.fecha) d.fecha = today(); if (!d.area || fija) d.area = ses.user.area;
+  const ex = !!d.externo; if (ex) d.area = AREA_CLI;
+  const ia = document.querySelector('#vVale [data-f=area]'); ia.readOnly = fija || ex; if (fija || ex) ia.removeAttribute('list'); else ia.setAttribute('list', 'areas'); $('areaTip').textContent = ex ? '' : fija ? '(la de tu usuario)' : '(elige de la lista o escribe)'; if (d.supervisor == null && st.last.supervisor) d.supervisor = st.last.supervisor;
+  $('nro').textContent = d.editing || 'Al finalizar'; $('cancelEd').classList.toggle('hide', !d.editing && !ex); $('cancelEd').textContent = ex ? 'Cancelar vale de cliente' : 'Cancelar edición';
+  $('exTip').classList.toggle('hide', !ex); document.querySelectorAll('#vVale .exF').forEach(x => x.classList.toggle('hide', !ex)); $('cliL').textContent = ex ? 'Cliente *' : 'Cliente'; $('valeTip').classList.toggle('hide', ex);
+  $('clientes').innerHTML = (ex ? CLIS : ['PROCESADORA TORRE BLANCA S.A.C.']).map(c => `<option value="${esc(c)}">`).join('');
+  document.querySelector('#vVale [data-f=cliente]').placeholder = ex ? 'Elige o escribe el cliente' : 'Ej.: PROCESADORA TORRE BLANCA S.A.C.';
   const aj = d.ajeno;
   $('sigSol').textContent = aj || ses.user.nombre;
   $('supBox').classList.toggle('hide', esSup() || !!aj);
@@ -435,23 +478,26 @@ function rVale() {
   $('sigVobo').textContent = esSup() ? ses.user.nombre : (d.supervisor ? supNom(d.supervisor) : '');
   $('sigVobo').style.opacity = esSup() ? 1 : .35;
   $('sigVoboL').textContent = aj ? 'V°B° (lo das tú al guardar)' : esSup() ? 'V°B° (automático)' : 'V°B° Supervisor · pendiente';
+  $('sigSolL').textContent = ex ? 'Recoge (firma en el PDF)' : 'Solicitante'; $('sigAlm').textContent = ex ? ses.user.nombre : '\u00a0';
+  if (ex) { $('sigSol').textContent = d.recoge || '\u00a0'; $('sigVobo').textContent = '—'; $('sigVoboL').textContent = 'V°B° · no requiere'; $('supBox').classList.add('hide'); }
   document.querySelectorAll('#vVale [data-f]').forEach(i => { if (document.activeElement !== i) i.value = d[i.dataset.f] || ''; });
   $('tbl').innerHTML = `<div class="tr"><span>Código</span><span>Cantidad</span><span>Descripción del artículo</span><span></span></div>` +
     (d.items.length ? d.items.map((it, k) => `<div class="tr"><span class="c">${esc(it.codigo || 'S/C')}</span><span><input type="number" inputmode="decimal" min="0" step="any" value="${esc(it.cantidad)}" data-k="${k}" aria-label="Cantidad"></span><span class="ds">${esc(it.descripcion)}<small>${esc(it.um)}${it.familia ? ' · ' + esc(it.familia) : ''}</small></span><button data-del="${k}" aria-label="Quitar">×</button></div>`).join('')
     : `<div class="tr"><span></span><span></span><span class="ds" style="color:var(--mut)">Aún no hay artículos. Entra a Pedido, elige la familia y agrega materiales.</span><span></span></div>`);
 }
 $('vVale').addEventListener('input', e => { const f = e.target.dataset.f, k = e.target.dataset.k;
-  if (f) { const raw = f === 'fecha' || f === 'supervisor'; st.draft[f] = raw ? e.target.value : e.target.value.toUpperCase(); if (!raw) e.target.value = st.draft[f]; if (f === 'supervisor') rVale(); save(); }
+  if (f) { const raw = f === 'fecha' || f === 'supervisor'; st.draft[f] = raw ? e.target.value : e.target.value.toUpperCase(); if (!raw) e.target.value = st.draft[f]; if (f === 'supervisor' || f === 'recoge') rVale(); save(); }
   if (k != null) { st.draft.items[k].cantidad = parseFloat(e.target.value) || 0; save(); } });
 $('tbl').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; st.draft.items.splice(+b.dataset.del, 1); save(); badge(); rVale(); });
-$('cancelEd').onclick = () => { st.draft = { items: [] }; save(); badge(); rVale(); toast('Edición cancelada'); };
+$('cancelEd').onclick = () => { if (st.draft.externo) { finCli(); rVale(); setView('Alm'); toast('Vale de cliente cancelado'); return; } st.draft = { items: [] }; save(); badge(); rVale(); toast('Edición cancelada'); };
 $('addSc').onclick = () => {
   dlg(`<h2>Material sin código</h2><p class="hint">Para materiales que no están en la lista.</p><form id="fSc"><label>Descripción *<input class="inp" id="scD" required></label><label>Unidad *<input class="inp" id="scU" list="ums" required placeholder="UND"></label><label>Cantidad *<input class="inp" id="scQ" type="number" inputmode="decimal" min="0" step="any" required></label><datalist id="ums">${[...new Set(CAT.map(r => r[2]))].map(u => `<option>${esc(u)}`).join('')}</datalist><div class="rw"><button type="button" class="btn" data-x>Cancelar</button><button class="btn yel">Agregar</button></div></form>`);
   $('fSc').onsubmit = e => { e.preventDefault(); const q = parseFloat($('scQ').value); if (!(q > 0)) { toast('Ingresa una cantidad'); return; }
     st.draft.items.push({ codigo: '', descripcion: $('scD').value.trim().toUpperCase(), um: $('scU').value.trim().toUpperCase(), familia: '', cantidad: q }); save(); close(); badge(); rVale(); };
 };
 function enviar() {
-  const d = st.draft, miss = [], ed = d.editing;
+  if (st.draft.externo) return enviarCliente();
+  const d = st.draft, miss = [], ed = d.editing; if (ses.user.rol === 'SOLICITANTE' && ses.user.area) d.area = ses.user.area;
   if (!d.area) miss.push('Área'); if (!esSup() && !d.ajeno && !d.supervisor) miss.push('el supervisor que dará el V°B°'); if (!d.items.length) miss.push('al menos un artículo');
   if (d.items.some(i => !(i.cantidad > 0))) miss.push('cantidades mayores a 0');
   if (miss.length) { dlg(`<h2>Falta completar</h2><p>${miss.map(esc).join(', ')}.</p><button class="btn pri" data-x style="width:100%;margin-top:10px">Entendido</button>`); return; }
@@ -472,7 +518,7 @@ function enviar() {
 }
 
 /* ---- Vales: listas y detalle ---- */
-function valeRow(v) { return `<button class="vl ${cls(v.estado)}" data-vale="${esc(v.numero)}"><b>${esc(v.numero)}</b><span class="st ${cls(v.estado)}">${esc(v.estado)}</span><span class="m">${fmt(v.fecha)} · ${esc(v.area)} · ${esc(v.nitems)} ítem${v.nitems == 1 ? '' : 's'} · ${esc(v.solicitante)}</span></button>`; }
+function valeRow(v) { return `<button class="vl ${cls(v.estado)}" data-vale="${esc(v.numero)}"><b>${esc(v.numero)}</b><span class="st ${cls(v.estado)}">${esc(v.estado)}</span><span class="m">${fmt(v.fecha)} · ${esc(esCli(v) ? 'CLIENTE: ' + v.cliente : v.area)} · ${esc(v.nitems)} ítem${v.nitems == 1 ? '' : 's'} · ${esc(v.solicitante)}</span></button>`; }
 let misM = 'curso';
 function rMis() {
   const h = misM === 'hist';
@@ -507,7 +553,7 @@ function showVale(n) {
     dlg(`<div class="row" style="justify-content:space-between;align-items:center;display:flex"><h2>${esc(v.numero)}</h2><span class="st ${cls(v.estado)}">${esc(v.estado)}</span></div>
     <p>${fmt(v.fecha)} · Área: <b>${esc(v.area)}</b>${v.cliente ? ' · Cliente: ' + esc(v.cliente) : ''}${v.aplicacion ? ' · Aplicación: ' + esc(v.aplicacion) : ''}${v.cc ? ' · C.C.: ' + esc(v.cc) : ''}${v.orden ? ' · Orden: ' + esc(v.orden) : ''}${v.ofab ? ' · O/F: ' + esc(v.ofab) : ''}</p>
     <table class="dt"><tr><th>Código</th><th>Descripción</th><th style="text-align:right">Cant.</th></tr>${(v.items || []).map(i => `<tr><td><b>${esc(i.codigo || 'S/C')}</b></td><td>${esc(i.descripcion)}</td><td class="n">${esc(i.cantidad)} ${esc(i.um)}${notaDesp(i) ? `<br><small style="color:var(--no,#c0392b);font-weight:700">${esc(notaDesp(i))}</small>` : ''}</td></tr>`).join('')}</table>
-    <div class="sig"><div><b>${esc(v.solicitante)}</b><span>Solicitante</span></div><div><b>${v.vobo ? esc(v.vobo) : '&nbsp;'}</b><span>V°B° Supervisor${v.vobo ? (v.fvobo ? ' · ' + fmt(v.fvobo) : '') : ' · pendiente' + (v.sup && supNom(v.sup) ? ' (' + esc(supNom(v.sup)) + ')' : '')}</span></div><div><b>${['DESPACHADO', 'PARCIAL', 'RECHAZADO'].includes(v.estado) ? esc(v.atendio) : '&nbsp;'}</b><span>Almacén${v.fatencion && v.estado !== 'PENDIENTE' ? ' · ' + fmt(v.fatencion) : ''}</span></div></div>
+    <div class="sig"><div><b>${esc(v.solicitante)}</b><span>${esCli(v) ? 'Recogió (cliente)' : 'Solicitante'}</span></div><div><b>${v.vobo ? esc(v.vobo) : '&nbsp;'}</b><span>V°B° Supervisor${esCli(v) ? '' : v.vobo ? (v.fvobo ? ' · ' + fmt(v.fvobo) : '') : ' · pendiente' + (v.sup && supNom(v.sup) ? ' (' + esc(supNom(v.sup)) + ')' : '')}</span></div><div><b>${['DESPACHADO', 'PARCIAL', 'RECHAZADO'].includes(v.estado) ? esc(v.atendio) : '&nbsp;'}</b><span>Almacén${v.fatencion && v.estado !== 'PENDIENTE' ? ' · ' + fmt(v.fatencion) : ''}</span></div></div>
     ${v.obs ? `<p>Obs.: ${esc(v.obs)}</p>` : ''}
     ${apr ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al dar tu V°B°, tu nombre (${esc(ses.user.nombre)}) sale como firma y el vale pasa al almacén.</p><div class="rw" style="grid-template-columns:2fr 1fr"><button class="btn ok" data-apr="1">Dar V°B°</button><button class="btn no" data-apr="0">Rechazar</button></div><button class="btn yel" id="modV" style="width:100%;margin-top:8px">Agregar o modificar materiales</button>` : ''}
     ${alm && v.estado === 'APROBADO' ? `<label>Observación (opcional)<input class="inp" id="aO"></label><p class="hint">Al despachar, tu nombre (${esc(ses.user.nombre)}) sale como firma del almacén. Si falta algún material, usa <b>Parcial</b>.</p>
@@ -516,9 +562,12 @@ function showVale(n) {
     ${mio ? '<div class="rw"><button class="btn no" id="delV">Eliminar</button><button class="btn yel" id="edV">Editar</button></div>' : ''}
     ${!alm && v.estado === 'RECHAZADO' ? '<p class="hint">Este pedido fue rechazado.</p>' : ''}${mio && v.estado === 'APROBADO' ? '<p class="hint">Si lo editas, el vale vuelve a pedir el V°B° del supervisor.</p>' : ''}
     ${mio && v.estado === 'POR APROBAR' && v.sup && v.sup !== ses.user.usuario ? waBtn('waR', 'Recordar a ' + nom1(supNom(v.sup) || 'supervisor') + ' por WhatsApp') : ''}
+    ${esCli(v) && v.estado === 'DESPACHADO' && (isAdm() || (isAlm() && v.usuario === ses.user.usuario)) ? '<button class="btn no" id="anC" style="width:100%;margin-top:12px">Anular este vale</button>' : ''}
     <button class="btn yel" id="pdfV" style="width:100%;margin-top:12px">Descargar PDF del vale</button>
     <div class="rw"><button class="btn" id="cpV">Copiar texto</button><button class="btn pri" data-x>Cerrar</button></div>`);
     $('cpV').onclick = () => navigator.clipboard.writeText(resumen(v)).then(() => toast('Copiado'), () => {});
+    if ($('anC')) $('anC').onclick = () => { dlg(`<h2>¿Anular ${esc(v.numero)}?</h2><p>Úsalo solo si el vale se hizo mal. Queda guardado como eliminado, con tu nombre y el motivo.</p><label>Motivo *<input class="inp" id="anM" maxlength="120"></label><div class="err" id="anE" role="alert"></div><div class="rw"><button class="btn" data-x>Cancelar</button><button class="btn no" id="anOk">Anular</button></div>`);
+      $('anOk').onclick = () => { const m = $('anM').value.trim(); if (m.length < 4) { $('anE').textContent = 'Escribe el motivo'; return; } busy(true, 'Anulando…'); call('anularValeCliente', v.numero, m).then(() => { busy(false); close(); toast(v.numero + ' anulado'); if (view === 'Alm') rAlm(); else if (view === 'Mis') rMis(); }).catch(e => { busy(false); $('anE').textContent = e.message || 'Sin conexión'; }); }; };
     $('pdfV').onclick = () => descargarPDF(v);
     if (mio) { $('edV').onclick = () => editar(v); $('delV').onclick = () => eliminar(v); }
     if ($('waR')) $('waR').onclick = () => abrirWA(v.celSup, msgSup(v.numero, v.items.length, v.area, v.vobo || supNom(v.sup) || 'supervisor'));
@@ -556,7 +605,33 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-vale
 /* ---- Administración de usuarios ---- */
 const ROLN = { SOLICITANTE: 'Solicitante', SUPERVISOR: 'Supervisor (V°B°)', ALMACEN: 'Almacén', ADMIN: 'Administrador' };
 let USRS = [];
+let admT = 'usr', pnlD = 30, pnlN = 0;
+$('admTabs').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; admT = b.dataset.a; rAdm(); };
+$('pnlP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; pnlD = +b.dataset.p; $('pnlP').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); rPnl(); };
+const durMin = m => m === null || m === undefined ? '—' : m < 1 ? '< 1 min' : m < 60 ? Math.round(m) + ' min' : m < 2880 ? (Math.round(m / 6) / 10).toLocaleString('es-PE') + ' h' : (Math.round(m / 144) / 10).toLocaleString('es-PE') + ' días';
+const nf = n => Number(n || 0).toLocaleString('es-PE');
+function barras(l, val, txt, der, cl) { const mx = Math.max(...l.map(val), 1); return l.map(x => `<div class="br ${cl || ''}"><div class="l"><span>${txt(x)}</span><b>${der(x)}</b></div><i style="width:${val(x) / mx * 100}%"></i></div>`).join(''); }
+function rPnl() {
+  const k = ++pnlN; let desde = ''; if (pnlD) { const d = new Date(); d.setDate(d.getDate() - pnlD + 1); desde = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  $('pnl').innerHTML = '<div class="empty">Calculando…</div>';
+  call('panel', desde).then(p => { if (k !== pnlN) return;
+    const cliC = (p.clientes || []).length ? `<div class="card"><h2>Clientes que recogieron su material</h2><p>Van aparte: no cuentan en lo de arriba porque no es consumo de la planta.</p>${barras(p.clientes, c => c.vales, c => esc(c.cliente), c => nf(c.vales) + (c.vales === 1 ? ' vale' : ' vales'))}</div>` : '';
+    if (!p.vales && cliC) { $('pnl').innerHTML = cliC; return; }
+    if (!p.vales) { $('pnl').innerHTML = '<div class="empty">No hay vales en este periodo.</div>'; return; }
+    const c = p.estados.DESPACHADO || 0, pa = p.estados.PARCIAL || 0, vs = n => nf(n) + (n === 1 ? ' vale' : ' vales');
+    const nom = m => `${esc(m.descripcion)}<small>${esc(m.codigo || 'S/C')}`;
+    $('pnl').innerHTML = `<div class="kp"><div><b>${nf(p.vales)}</b><span>vales registrados</span></div><div><b>${c + pa ? Math.round(c / (c + pa) * 100) + ' %' : '—'}</b><span>despachados completos (${nf(c)} de ${nf(c + pa)})</span></div><div><b>${durMin(p.minVobo)}</b><span>espera del V°B°</span></div><div><b>${durMin(p.minDespacho)}</b><span>del V°B° al despacho</span></div></div>
+    <p class="hint">Los tiempos son los de un vale típico (la mediana) y cuentan también noches y días libres. No se incluyen los vales eliminados.</p>
+    <div class="card"><h2>Materiales más pedidos</h2><p>En cuántos vales aparece cada uno.</p>${p.materiales.length ? barras(p.materiales, m => m.vales, m => nom(m) + ` · entregado: ${nf(m.entregado)} ${esc(m.um)}</small>`, m => vs(m.vales)) : '<div class="empty">Sin materiales.</div>'}</div>
+    <div class="card"><h2>Lo que más faltó</h2><p>Vales en que almacén no pudo entregar todo.</p>${p.faltantes.length ? barras(p.faltantes, m => m.faltas, m => nom(m) + ` · faltó: ${nf(m.falto)} ${esc(m.um)}</small>`, m => vs(m.faltas), 'f') : '<div class="empty">Nada faltó en este periodo.</div>'}</div>
+    <div class="card"><h2>Vales por área</h2><p>Según el área del usuario que pidió.</p>${barras(p.areas, a => a.vales, a => esc(a.area), a => vs(a.vales))}</div>
+    <div class="card"><h2>Estado de los vales</h2><table class="dt">${Object.entries(p.estados).sort((a, b) => b[1] - a[1]).map(([e, n]) => `<tr><td><span class="st ${cls(e)}">${esc(e)}</span></td><td class="n">${nf(n)}</td></tr>`).join('')}</table></div>` + cliC;
+  }).catch(e => { if (k === pnlN) $('pnl').innerHTML = `<div class="empty">${esc(e.message || 'Sin conexión')}</div>`; });
+}
 function rAdm() {
+  $('admTabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.a === admT));
+  $('aPnl').classList.toggle('hide', admT !== 'pnl'); $('aUsr').classList.toggle('hide', admT === 'pnl');
+  if (admT === 'pnl') { rPnl(); return; }
   $('usL').innerHTML = '<div class="empty">Cargando…</div>';
   call('listUsuarios').then(l => { USRS = l; $('usL').innerHTML = l.map(u => `<button class="us ${u.activo ? '' : 'off'}" data-us="${esc(u.usuario)}"><b>${esc(u.nombre)}</b><span class="r">${esc(ROLN[u.rol] || u.rol)}</span><span>${esc(u.usuario)} · ${esc(u.area)}${u.activo ? '' : ' · DESACTIVADO'}</span></button>`).join(''); })
     .catch(e => { $('usL').innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
@@ -598,7 +673,7 @@ function dibujarVale(doc, v, items, pag, tot) {
     doc.addImage(LOGO, 'PNG', L, 5, 19, 15.8);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.text('FCORP0050 · rev02', L, 23.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.text(der ? 'DESPACHO DE ALMACÉN' : 'PEDIDO DE MATERIALES', M + 4, 11, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text(der ? 'Lo que almacén valida y entrega' : 'Lo que pide el solicitante con V°B° del supervisor', M + 4, 15.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text(der ? 'Lo que almacén valida y entrega' : esCli(v) ? 'Material propio del cliente' : 'Lo que pide el solicitante con V°B° del supervisor', M + 4, 15.5, { align: 'center' });
     doc.setTextColor(...ink); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('N°', R - 30, 22);
     doc.setTextColor(...red); doc.setFontSize(13); doc.text(v.numero, R, 22.3, { align: 'right' });
     if (tot > 1) { doc.setTextColor(120); doc.setFontSize(6.5); doc.setFont('helvetica', 'normal'); doc.text(`Hoja ${pag} de ${tot}`, R, 26, { align: 'right' }); }
@@ -608,7 +683,7 @@ function dibujarVale(doc, v, items, pag, tot) {
       fila('Fecha', fmt(v.fecha), L, 31, 72); fila('Área', v.area, L, 36, 72); fila('Cliente', v.cliente, L, 41, 72); fila('Aplicación', v.aplicacion, L, 46, 72);
       fila('C.C.', v.cc, L + 74, 31, 58); fila('Orden', v.orden, L + 74, 36, 58); fila('O/Fab.', v.ofab, L + 74, 41, 58);
     } else {
-      fila('F. despacho', desp ? fmt(v.fatencion) : 'PENDIENTE', L, 31, 72); fila('Estado', v.estado, L, 36, 72); fila('Área', v.area, L, 41, 72); fila('Solicitante', v.solicitante, L, 46, 72);
+      fila('F. despacho', desp ? fmt(v.fatencion) : 'PENDIENTE', L, 31, 72); fila('Estado', v.estado, L, 36, 72); fila('Área', v.area, L, 41, 72); fila(esCli(v) ? 'Recoge' : 'Solicitante', v.solicitante, L, 46, 72);
       fila('F. pedido', fmt(v.fecha), L + 74, 31, 58); fila('V°B°', v.vobo || 'PENDIENTE', L + 74, 36, 58);
     }
     const T = 51, rh = 6, cols = der ? [['Código', 21], ['Descripción', 0], ['U.M.', 11], ['Pedido', 15], ['Entregado', 17]] : [['Código', 21], ['Descripción', 0], ['U.M.', 12], ['Cantidad', 18]];
@@ -636,7 +711,8 @@ function dibujarVale(doc, v, items, pag, tot) {
       doc.setTextColor(...blue); doc.setFont('helvetica', 'bolditalic'); doc.setFontSize(9.5); doc.text(doc.splitTextToSize(nom || '', x2 - x1)[0] || '', (x1 + x2) / 2, fy - 2, { align: 'center' });
       doc.setTextColor(...ink); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.text(lab, (x1 + x2) / 2, fy + 4.5, { align: 'center' });
       if (extra) { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(90); doc.text(extra, (x1 + x2) / 2, fy + 8.5, { align: 'center' }); } };
-    if (!der) { firma(v.solicitante, 'Solicitante', L + 2, M - 5, fmt(v.fecha)); firma(v.vobo, 'V°B° Supervisor', M + 5, R - 2, v.vobo ? (v.fvobo ? fmt(v.fvobo) : '') : 'PENDIENTE'); }
+    if (!der && esCli(v)) { firma('', 'Recibí conforme (firma del cliente)', L + 2, M - 1, v.solicitante); firma('', 'DNI', M + 5, R - 2); }
+    else if (!der) { firma(v.solicitante, 'Solicitante', L + 2, M - 5, fmt(v.fecha)); firma(v.vobo, 'V°B° Supervisor', M + 5, R - 2, v.vobo ? (v.fvobo ? fmt(v.fvobo) : '') : 'PENDIENTE'); }
     else firma(desp ? v.atendio : '', 'Almacén · despacha y aprueba', M - 32, M + 32, desp ? v.estado + ' · ' + fmt(v.fatencion) : 'PENDIENTE DE DESPACHO');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(140); doc.text('Vale digital · Pedido de Materiales · Torre Blanca Procesadora · generado ' + new Date().toLocaleString('es-PE'), M, 202, { align: 'center' });
   };
@@ -752,7 +828,7 @@ function setView(v) { view = v; ['Cat', 'Vale', 'Mis', 'Apr', 'Alm', 'Adm'].forE
   window.scrollTo(0, 0); render(); if (v === 'Mis') rMis(); if (v === 'Apr') rApr(); if (v === 'Alm') rAlm(); if (v === 'Adm') rAdm(); }
 function fabUpd() { const n = st.draft.items.length, f = $('fab');
   f.classList.toggle('hide', !n || (view !== 'Cat' && view !== 'Vale'));
-  f.textContent = view === 'Cat' ? `Ver mi vale (${n}) y finalizar` : (st.draft.editing ? 'Guardar cambios de ' + st.draft.editing : 'Finalizar pedido'); }
+  f.textContent = view === 'Cat' ? (st.draft.externo ? `Ver vale de cliente (${n})` : `Ver mi vale (${n}) y finalizar`) : st.draft.externo ? 'Registrar entrega' : (st.draft.editing ? 'Guardar cambios de ' + st.draft.editing : 'Finalizar pedido'); }
 function render() { if (view === 'Cat') rCat(); if (view === 'Vale') rVale(); fabUpd(); }
 function badge() { const n = st.draft.items.length, b = $('bd'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } fabUpd(); }
 $('fab').onclick = () => view === 'Cat' ? setView('Vale') : enviar();
